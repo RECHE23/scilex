@@ -694,7 +694,7 @@ TEST(stream_reads_skipped_text_and_error_runs_once)
                       return std::vector<scilex::rule> {{.kind = 1, .pattern = real::regex("[ \\n]+"), .skip = true},
                         {.kind                                 = 2, .pattern = real::regex("#[^\\n]*"), .skip = true},
                         {.kind                                 = 3, .pattern = real::regex("[a-z]+")},
-                        {.kind                                 = 4, .pattern = real::regex("\"[^\"]*\"")}};
+                        {.kind                                 = 4, .pattern = real::regex(R"("[^"]*")")}};
                     }};
   const scilex::lexer  lex    {rules(), {}, {}, scilex::error_policy::token};
   constexpr int        pieces {20000};
@@ -730,7 +730,7 @@ TEST(stream_resumes_an_error_run_where_it_stood)
   for (const scilex::column_unit unit : {scilex::column_unit::bytes, scilex::column_unit::codepoints}) {
     const scilex::lexer lex {{{.kind = 1, .pattern = real::regex(" "), .skip = true},
       {.kind = 2, .pattern = real::regex("[a-z]+")},
-      {.kind = 3, .pattern = real::regex("\"[^\"]*\"")},
+      {.kind = 3, .pattern = real::regex(R"("[^"]*")")},
       {.kind = 4, .pattern = real::regex("<(?:<<)?")}},
       {}, {}, scilex::error_policy::token, unit};
     const std::string              text  {" !\xC3\xA9!\"ab !<!\"c\" ?? \xE2\x82\xAC<<a!\n!\n b!"};
