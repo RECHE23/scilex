@@ -197,6 +197,11 @@ if(SCILEX_SANITIZE)
     target_compile_options(scilex_tests_bin PRIVATE
         -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1)
     target_link_options(scilex_tests_bin PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=undefined)
+    # GCC's bounds analysis reads the sanitizers' own checks as accesses: 14.3 reports a vector's one-element initializer
+    # (its manual warns of such false positives). The other builds keep the warning, and this one runs the real check.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(scilex_tests_bin PRIVATE -Wno-array-bounds)
+    endif()
 endif()
 
 if(SCILEX_COVERAGE)
