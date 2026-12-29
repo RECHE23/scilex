@@ -36,7 +36,7 @@ munch where one could. `finish` ends the text and lexes the rest.
 ## Memory
 
 The stream keeps only the text from the first token it has not returned; what it returned is dropped at
-the next `feed`. Memory follows the longest token, not the input: a 72 KB JSON document fed in 64-byte
+the next `feed`, and so is what a skip rule took (the space before `12`, below). Memory follows the longest token, not the input: a 72 KB JSON document fed in 64-byte
 pieces never holds more than a piece and the token it ends inside. `buffered` is the count.
 
 ```pycon
@@ -44,7 +44,7 @@ pieces never holds more than a piece and the token it ends inside. `buffered` is
 >>> [t.lexeme for t in stream.feed("abc 12")]
 ['abc']
 >>> stream.buffered
-3
+2
 ```
 
 Positions stay in the whole text, in bytes, as `tokenize` gives them.
@@ -52,7 +52,7 @@ Positions stay in the whole text, in bytes, as `tokenize` gives them.
 ## Time
 
 A token still open at the end of a piece goes on, at the next one, from where the DFA's walk stood, in a mode
-whose rules are all on the DFA: a token of `n` bytes costs `n` steps however it is cut. In a mode with a rule
+whose rules are all on the DFA: a token of `n` bytes costs `n` steps however it is cut, and so does a run of bytes no rule takes. In a mode with a rule
 on the general engine (see {doc}`performance`), each `feed` reads such a token again from its first byte, on the
 order of `n²/c` bytes' worth in pieces of `c` bytes; feed pieces of a few kilobytes — what a socket or a file
 read returns — rather than a byte at a time.
