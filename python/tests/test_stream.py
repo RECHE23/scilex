@@ -103,7 +103,7 @@ class StreamTests(unittest.TestCase):
         stream = lexer.stream()
         first = stream.feed("f(1, 22, 3")
         self.assertEqual([t.lexeme for t in first], ["f", "(", "1", ",", "22", ","])
-        self.assertEqual(stream.buffered, 2)  # " 3": the 3 may still grow
+        self.assertEqual(stream.buffered, 1)  # "3", which may still grow; the space before it is skipped, and not kept
         doc = "".join(f"name{i} = {i} + 2.5 # c\n" for i in range(2000))
         stream = lexer.stream()
         count, most = 0, 0
