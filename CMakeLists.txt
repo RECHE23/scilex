@@ -200,7 +200,7 @@ if(SCILEX_SANITIZE)
     # GCC's bounds analysis reads the sanitizers' own checks as accesses: 14.3 reports a vector's one-element initializer
     # (its manual warns of such false positives). The other builds keep the warning, and this one runs the real check.
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(scilex_tests_bin PRIVATE -Wno-array-bounds)
+        target_compile_options(scilex_tests_bin PRIVATE -Wno-array-bounds -Wno-stringop-overflow)
     endif()
 endif()
 
