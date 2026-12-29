@@ -180,6 +180,10 @@ namespace scilex::examples::python {
     //     enters `joined` (layout-insignificant), whose line break returns to `default`; elsewhere the
     //     line is already continued and the pair is only skipped. ----------------------------------------
     rules.push_back(rule(ws, R"re(\\\r?\n)re", {"default"}, true, go(op_t::set, "joined")));
+    // One with only blanks before it on its line has no line to continue: what follows begins a logical line, at its own
+    // column (CPython takes the blanks before the first `\`, where there are some, for the indentation). At the very
+    // start of the text it still joins: only an assertion tells that place, and it would take the mode off its DFA.
+    rules.push_back(rule(ws, R"re(\s*\n[ \t\f]*(?:\\\r?\n[ \t\f]*)+)re", {"default"}, true, std::nullopt, real::flags::ascii));
     rules.push_back(rule(ws, R"re(\\\r?\n)re", {"interp", "bracket", "joined"}, true));
     rules.push_back(rule(ws, R"re([ \t\f]+)re", {"joined"}, true));
     rules.push_back(rule(ws, R"re(\r?\n)re", {"joined"}, true, go(op_t::set, "default")));
@@ -447,7 +451,8 @@ def stats(values, base=0x1F):
       }
     }
     // (6c) Explicit line joining: a `\` that ends a line continues the logical line, which adds no
-    //      INDENT and one NEWLINE, even when the text ends inside the joined line.
+    //      INDENT and one NEWLINE, even when the text ends inside the joined line. A `\` alone on its line
+    //      continues none: the lines around it stay two.
     struct joined_case
     {
       std::string_view text;
@@ -455,7 +460,10 @@ def stats(values, base=0x1F):
       int              newlines;
     };
     for (const joined_case& joined : {joined_case {"if x:\n    y = 1 + \\\n  2\n    z\n", 1, 3},
-                                      joined_case {"y = 1 + \\\n        2", 0, 1}}) {
+                                      joined_case {"y = 1 + \\\n        2", 0, 1},
+                                      joined_case {"x = 1\n\\\ny = 2\n", 0, 2},
+                                      joined_case {"x\n\\\n\\\r\ny\n", 0, 2}, joined_case {"x + \\\n\\\n y\n", 0, 1},
+                                      joined_case {"if x:\n    y\n    \\\n    z\n", 1, 3}}) {
       const std::vector<scilex::token> laid {
         scilex::layout(lex.tokenize(joined.text, scilex::eof_policy::append), lex.mode_significant())};
       int indents                           {0};

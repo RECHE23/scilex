@@ -202,11 +202,12 @@ namespace scilex::fuzz {
       return len;
     }
     if (r.extend != scilex::extension::none) {
-      const std::ptrdiff_t reference {scilex::indent_reference(r, start, indents)};
-      const std::size_t    end       {start.offset + len};
+      const std::ptrdiff_t    reference {scilex::indent_reference(r, start, indents)};
+      const std::size_t       end       {start.offset + len};
+      scilex::extent_progress progress  {};
       len = *(r.extend == scilex::extension::block
-                ? scilex::block_extent(source, end, source.substr(start.offset, len), reference, true)
-                : scilex::lines_extent(source, end, r.continuation ? *r.continuation : r.pattern, reference, true))
+                ? scilex::block_extent(source, end, source.substr(start.offset, len), reference, true, progress)
+                : scilex::lines_extent(source, end, r.continuation ? *r.continuation : r.pattern, reference, true, progress))
             - start.offset;
     }
     scilex::apply_indent(r, start, indents);

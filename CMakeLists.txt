@@ -37,18 +37,22 @@ option(SCILEX_COVERAGE "Build the tests with LLVM source-based coverage instrume
 #    cross-repo edits are visible). Override with -DSCILEX_REAL_INCLUDE=/path.
 #  * CI / reproducible builds: -DSCILEX_FETCH_DEPS=ON fetches REAL with
 #    FetchContent from a configurable repository + tag (no on-disk-layout
-#    assumption). The repository defaults to the sibling git checkout, so it
-#    works locally too; on CI point it at a remote and pin a tag, e.g.
-#      -DSCILEX_FETCH_DEPS=ON -DSCILEX_REAL_REPO=https://… -DSCILEX_REAL_TAG=v2026.10.19
+#    assumption). The repository defaults to the sibling git checkout where there
+#    is one, else to GitHub's; pin another tag with -DSCILEX_REAL_TAG=v2026.12.0
 option(SCILEX_FETCH_DEPS "Fetch the dependencies with FetchContent" OFF)
 
 set(SCILEX_REAL_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../real-regex/include"
     CACHE PATH "Path to REAL's include directory (maintainer's default; override for your layout)")
-set(SCILEX_REAL_REPO "${CMAKE_CURRENT_SOURCE_DIR}/../real-regex"
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../real-regex/.git")
+    set(_scilex_real_repo "${CMAKE_CURRENT_SOURCE_DIR}/../real-regex")
+else()
+    set(_scilex_real_repo "https://github.com/RECHE23/real-regex")
+endif()
+set(SCILEX_REAL_REPO "${_scilex_real_repo}"
     CACHE STRING "REAL git repository (path or URL) when fetching")
 # Default to REAL's released tag so a FetchContent build is reproducible (override
 # with -DSCILEX_REAL_TAG=main to track the latest during co-development).
-set(SCILEX_REAL_TAG "v2026.10.19" CACHE STRING "REAL git tag when fetching")
+set(SCILEX_REAL_TAG "v2026.12.0" CACHE STRING "REAL git tag when fetching")
 
 if(SCILEX_FETCH_DEPS)
     include(FetchContent)

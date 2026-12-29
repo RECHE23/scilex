@@ -200,9 +200,11 @@ TEST(the_indentation_edges_hold)
   EXPECT(lexes("a: x\n  : y\n", {"a", "x", "y"}));
   EXPECT(lexes(": |\n x\n", {"|\n x\n"}));
   EXPECT(lexes("[a] b: |\n  x\n", {"a", "b", "|\n  x\n"}));
-  const real::regex nullable {"z*"};
-  EXPECT(scilex::lines_extent("x\n  y", 1, nullable, -1, true) == std::optional<std::size_t> {1});
-  EXPECT(scilex::lines_extent("x\n  y", 1, nullable, -1, false) == std::nullopt);
+  const real::regex       nullable {"z*"};
+  scilex::extent_progress whole    {};
+  scilex::extent_progress part     {};
+  EXPECT(scilex::lines_extent("x\n  y", 1, nullable, -1, true, whole) == std::optional<std::size_t> {1});
+  EXPECT(scilex::lines_extent("x\n  y", 1, nullable, -1, false, part) == std::nullopt);
   scilex::indent_state state {};
   scilex::apply_indent({.kind   = 1, .pattern = real::regex {"x"}, .indent = scilex::indent_role::value},
                        {.offset = 0, .line = 1, .column = 1}, state);

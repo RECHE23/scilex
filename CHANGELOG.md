@@ -7,12 +7,22 @@ fuzz oracle.
 
 ## Unreleased
 
-- **Requires real-regex 2026.10.19** (was 2026.10.18): 2026.10.18's anchored-match route leased the search DFAs for
-  a pattern with a lookaround at each call only to give the match back to the VM, and SciLex lexes by anchored
-  matches at each position. The same build against the 2026.10.18 and 2026.10.19 headers, alternated three times on
-  an M1 Pro: `julia` 8.30 → 9.10 MB/s eager on its per-rule path and 11.50 → 12.46 on its DFA, `matlab` 13.41 →
-  14.07 and 22.93 → 25.49, every other grammar within 2 %, the tokens the same. The FetchContent tag, CI's
-  checkouts and the build requirement move with it.
+### Fixed
+- **A stream reads what it skips, and an error run, once.** Text fed in pieces that a skip rule took was kept and read
+  again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block scalar: 32 000 comment lines fed one by one
+  took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no longer counts skipped text once decided.
+- **The MATLAB grammar reads `2...` as `2` and a continuation**, where it made `2.`, `.` and `.` of it.
+- **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
+- **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
+  fetched from GitHub.
+
+### Changed
+- **Requires real-regex 2026.12.0** (was 2026.10.18): it reads a group under `{0}` as Python does, where it could write
+  past its captures. Since 2026.10.19 an anchored match of a pattern with a lookaround no longer leases the search
+  DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
+  13.41 → 14.07 and 22.93 → 25.49, every other grammar within 2 %, the tokens the same (one build against the two
+  headers, alternated three times on an M1 Pro). The FetchContent tag, CI's checkouts and the build requirement
+  move with it.
 
 ### Development
 - The benchmarks re-stamped on 2026-10-25 against real-regex 2026.10.19 (`BENCHMARKS.md`): with the lexer and

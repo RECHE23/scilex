@@ -120,8 +120,9 @@ namespace scilex::examples::matlab {
     rules.push_back(rule(newline, R"re(\r?\n)re", code));
     rules.push_back(rule(keyword, keywords, code));
     rules.push_back(rule(ident, R"re([A-Za-z][A-Za-z0-9_]*)re", code));
-    // `2.^x` is `2 .^ x`: a dot before an element-wise operator belongs to the operator, not the number.
-    rules.push_back(rule(number, R"re(0[xX][0-9A-Fa-f]+|(?:[0-9]+(?:\.(?![*/\\^'])[0-9]*)?|\.[0-9]+)(?:[eEdD][+-]?[0-9]+)?[ij]?)re", code));
+    // `2.^x` is `2 .^ x`: a dot before an element-wise operator belongs to the operator, not the number; and `2...` is
+    // `2` and a continuation.
+    rules.push_back(rule(number, R"re(0[xX][0-9A-Fa-f]+|(?:[0-9]+(?:\.(?!\.\.|[*/\\^'])[0-9]*)?|\.[0-9]+)(?:[eEdD][+-]?[0-9]+)?[ij]?)re", code));
     rules.push_back(rule(transpose, (std::string {after_operand} + "'").c_str(), code));
     rules.push_back(rule(char_array, R"re((?<![A-Za-z0-9_)\]}.'])'(?:[^'\r\n]|'')*')re", code));
     rules.push_back(rule(string, R"re("(?:[^"\r\n]|"")*")re", code));
@@ -217,7 +218,12 @@ end
     const auto count                       {static_cast<std::size_t>(std::count(words.begin(), words.end(), ' ')) + 1};
     const bool whole                       {alone.size() == count
                                             && std::all_of(alone.begin(), alone.end(), [](const scilex::token& t) { return t.kind == keyword; })};
-    return transposes == 6 && chars == 3 && escaped && power && hidden && whole;
+    // `2...` is 2 and a continuation; `2.5...` too, and the dot of `2.` stays with it before anything else.
+    std::string numbers;
+    for (const scilex::token& t : lex.tokenize("2... one\n + 2.5...\n + 2. + 7....\n")) {
+      numbers += t.kind == number ? std::string(t.lexeme) + " " : "";
+    }
+    return transposes == 6 && chars == 3 && escaped && power && hidden && whole && numbers == "2 2.5 2. 7 ";
   }
 } // namespace scilex::examples::matlab
 

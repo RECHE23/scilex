@@ -10,7 +10,7 @@ The library is header-only; add REAL's `include/` and SciLex's to the include pa
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(scilex GIT_REPOSITORY https://github.com/RECHE23/scilex GIT_TAG v2026.9.1)
+FetchContent_Declare(scilex GIT_REPOSITORY https://github.com/RECHE23/scilex GIT_TAG v2026.10.12)
 set(SCILEX_FETCH_DEPS ON)   # fetch REAL alongside
 FetchContent_MakeAvailable(scilex)
 target_link_libraries(app PRIVATE scilex::scilex)

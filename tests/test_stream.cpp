@@ -190,7 +190,7 @@ TEST(stream_returns_decided_tokens_and_holds_only_the_rest)
   scilex::token_stream             in    {lex.stream()};
   const std::vector<scilex::token> first {in.feed("[1, 22, 3")};
   EXPECT_EQ(first.size(), static_cast<std::size_t>(5));  // `[` `1` `,` `22` `,` -- the `3` may still grow
-  EXPECT_EQ(in.buffered(), static_cast<std::size_t>(2)); // " 3": the skipped space goes back with the open munch
+  EXPECT_EQ(in.buffered(), static_cast<std::size_t>(1)); // "3": the skipped space is decided, and not kept
 
   std::string doc {"["};
   for (int i {0}; i < 2000; ++i) {
@@ -533,7 +533,7 @@ TEST(stream_matches_tokenize_with_and_without_a_dfa)
 
 // A step that pushes, sets and pops through skip rules, then waits on an open munch, leaves the mode stack as it
 // found it: every cut gives the kinds and lexemes tokenize gives.
-TEST(stream_undoes_the_transitions_of_a_step_that_waits)
+TEST(stream_keeps_the_transitions_of_a_step_that_waits)
 {
   using scilex::mode_action;
   const std::vector<scilex::rule> rules {
@@ -684,4 +684,106 @@ TEST(stream_reads_a_long_open_token_once)
                                 EXPECT_EQ(count, tokens);
                               })};
   EXPECT(streamed < (40.0 * whole) + 1e-3);
+}
+
+// What a skip rule takes, and an error run still open, are read once, however many pieces they come in; the skipped
+// text is not kept.
+TEST(stream_reads_skipped_text_and_error_runs_once)
+{
+  const auto rules {[] {
+                      return std::vector<scilex::rule> {{.kind = 1, .pattern = real::regex("[ \\n]+"), .skip = true},
+                        {.kind                                 = 2, .pattern = real::regex("#[^\\n]*"), .skip = true},
+                        {.kind                                 = 3, .pattern = real::regex("[a-z]+")},
+                        {.kind                                 = 4, .pattern = real::regex("\"[^\"]*\"")}};
+                    }};
+  const scilex::lexer  lex    {rules(), {}, {}, scilex::error_policy::token};
+  constexpr int        pieces {20000};
+  const auto           begin  {std::chrono::steady_clock::now()};
+  scilex::token_stream skips  {lex.stream()};
+  std::size_t          most   {0};
+  for (int i {0}; i < pieces; ++i) {
+    EXPECT(skips.feed(" #c\n").empty());
+    most = std::max(most, skips.buffered());
+  }
+  EXPECT(most <= 4);
+  EXPECT(skips.finish().empty());
+
+  // An error run, then one whose last byte opens a string that never ends.
+  for (const std::string_view head : {std::string_view {"!"}, std::string_view {"!\""}}) {
+    scilex::token_stream run  {lex.stream()};
+    std::string          text {head};
+    std::size_t          seen {run.feed(head).size()};
+    for (int i {0}; i < pieces; ++i) {
+      const std::string_view piece {head.size() == 1 ? "!?" : "a "};
+      text += piece;
+      seen += run.feed(piece).size();
+    }
+    EXPECT_EQ(seen + run.finish().size(), lex.tokenize(text).size());
+  }
+  EXPECT(std::chrono::steady_clock::now() - begin < std::chrono::seconds(20)); // each piece read from the start: minutes
+}
+
+// An error run cut anywhere, its next match opened by the byte that ends a piece, is the run of the whole text, in code
+// point columns too.
+TEST(stream_resumes_an_error_run_where_it_stood)
+{
+  for (const scilex::column_unit unit : {scilex::column_unit::bytes, scilex::column_unit::codepoints}) {
+    const scilex::lexer lex {{{.kind = 1, .pattern = real::regex(" "), .skip = true},
+      {.kind = 2, .pattern = real::regex("[a-z]+")},
+      {.kind = 3, .pattern = real::regex("\"[^\"]*\"")},
+      {.kind = 4, .pattern = real::regex("<(?:<<)?")}},
+      {}, {}, scilex::error_policy::token, unit};
+    const std::string              text  {" !\xC3\xA9!\"ab !<!\"c\" ?? \xE2\x82\xAC<<a!\n!\n b!"};
+    const std::vector<std::string> whole {describe_all(lex.tokenize(text))};
+    std::vector<std::size_t>       all;
+    for (std::size_t at {1}; at < text.size(); ++at) {
+      all.push_back(at);
+      for (std::size_t next {at}; next < text.size(); ++next) {
+        EXPECT(streamed(lex, text, {at, next}) == whole);
+      }
+    }
+    EXPECT(streamed(lex, text, all) == whole);
+  }
+}
+
+// A block scalar and a continued plain scalar cut anywhere end where the whole text ends them, and one that comes in
+// many pieces is read once.
+TEST(stream_resumes_an_indented_token_where_it_stood)
+{
+  const scilex::lexer lex {scilex::examples::yaml::make_lexer()};
+  for (const std::string_view text : {std::string_view {"a: |\n\n    \n  x\n\n   y\n \n  z\nb: 1\n"}, std::string_view {"a: |2-\n    x\n\n  y\n  "},
+                                      std::string_view {"k: >\n     \n   \n     x\n    y\n"}, std::string_view {"a: one\n  two\n\n\n  three # c\nb: x\n ---y\n"},
+                                      std::string_view {"- p\n  q\n \n  r: s\n"}, std::string_view {"x\n\n  y\n--- z\n"}, std::string_view {"a: |\n  \n \n"}}) {
+    std::vector<std::string> whole;
+    bool                     refused {false};
+    try {
+      whole = describe_all(lex.tokenize(text));
+    }
+    catch (const scilex::lex_error&) {
+      refused = true;
+    }
+    EXPECT(!refused);
+    std::vector<std::size_t> all;
+    for (std::size_t at {1}; at < text.size(); ++at) {
+      all.push_back(at);
+      for (std::size_t next {at}; next < text.size(); ++next) {
+        EXPECT(streamed(lex, text, {at, next}) == whole);
+      }
+    }
+    EXPECT(streamed(lex, text, all) == whole);
+  }
+  const auto begin {std::chrono::steady_clock::now()};
+  for (const std::string_view piece : {std::string_view {"  ab\n"}, std::string_view {"\n"}}) {
+    for (const std::string_view head : {std::string_view {"k: |\n"}, std::string_view {"k: p\n"}}) {
+      scilex::token_stream in   {lex.stream()};
+      std::string          text {head};
+      std::size_t          seen {in.feed(head).size()};
+      for (int i {0}; i < 20000; ++i) {
+        text += piece;
+        seen += in.feed(piece).size();
+      }
+      EXPECT_EQ(seen + in.finish().size(), lex.tokenize(text).size());
+    }
+  }
+  EXPECT(std::chrono::steady_clock::now() - begin < std::chrono::seconds(20));
 }

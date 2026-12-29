@@ -426,51 +426,61 @@ namespace scilex {
     return source.substr(first, last - first).find_first_not_of(blanks) == std::string_view::npos;
   }
 
+  //! \brief How far \ref block_extent or \ref lines_extent read a token before it had to wait, its offsets from the end of
+  //!        the token's match: given back with more text, each line is read once.
+  struct extent_progress
+  {
+    std::size_t    reached {0};  //!< The end of the last line known to be in the token (\ref lines_extent).
+    std::size_t    line    {0};  //!< The start of the first line not read (0: none is).
+    std::ptrdiff_t widest  {0};  //!< The widest of the blank lines that lead (\ref block_extent).
+    std::ptrdiff_t content {-1}; //!< The body's indentation, once known (\ref block_extent).
+  };
+
   /*!
    * \brief Where an \ref extension::block token matched up to \p end of \p source (\p match its match) ends,
    *        with \p reference the innermost open block (\ref rule_indentation); none while the text past
-   *        \p source may still change it (\p final false: a stream's buffer).
+   *        \p source may still change it (\p final false: a stream's buffer), \p progress then telling where to
+   *        go on from.
    */
   [[nodiscard]] inline std::optional<std::size_t> block_extent(std::string_view source,
                                                                std::size_t      end,
                                                                std::string_view match,
                                                                std::ptrdiff_t   reference,
-                                                               bool             final)
+                                                               bool             final,
+                                                               extent_progress& progress)
   {
     constexpr std::string_view blanks {" \r"};
-    const std::size_t          header {source.find('\n', end)};
-    if (header == std::string_view::npos) {
-      return final ? std::optional<std::size_t> {source.size()} : std::nullopt;
+    if (progress.line == 0) {
+      const std::size_t header {source.find('\n', end)};
+      if (header == std::string_view::npos) {
+        return final ? std::optional<std::size_t> {source.size()} : std::nullopt;
+      }
+      progress.line = header + 1 - end;
     }
     const std::ptrdiff_t least   {std::max<std::ptrdiff_t>(reference + 1, 1)};
-    std::ptrdiff_t       content {least};
     const auto           digit   {std::ranges::find_if(match, [](char c) { return c >= '1' && c <= '9'; })};
     if (digit != match.end()) {
-      content = least + (*digit - '0') - 1;
+      progress.content = least + (*digit - '0') - 1;
     }
-    else { // the widest of the blank lines that lead, and of the first that is not
-      std::ptrdiff_t widest {0};
-      for (std::size_t line {header + 1};;) {
-        if (line == source.size()) {
-          if (!final) {
-            return std::nullopt;
-          }
-          break;
-        }
-        const std::size_t eol {source.find('\n', line)};
+    else {
+      while (progress.content < 0) { // the widest of the blank lines that lead, and of the first that is not
+        const std::size_t line {end + progress.line};
+        const std::size_t eol  {source.find('\n', line)};
         if (eol == std::string_view::npos && !final) {
           return std::nullopt;
         }
         const std::size_t last {eol == std::string_view::npos ? source.size() : eol};
-        widest = std::max(widest, leading_spaces(source, line));
-        if (!blank_between(source, line, last, blanks) || last == source.size()) {
-          break;
+        progress.widest = std::max(progress.widest, leading_spaces(source, line));
+        if (last == source.size() || !blank_between(source, line, last, blanks)) {
+          progress.content = std::max(least, progress.widest);
         }
-        line = last + 1;
+        else {
+          progress.line = last + 1 - end; // blank, it ends no block
+        }
       }
-      content = std::max(least, widest);
     }
-    std::size_t line {header + 1};
+    const std::ptrdiff_t content {progress.content};
+    std::size_t          line    {end + progress.line};
     while (true) {
       if (line == source.size()) {
         return final ? std::optional<std::size_t> {line} : std::nullopt;
@@ -489,34 +499,39 @@ namespace scilex {
       if (!blank && leading_spaces(source, line) < content) {
         return line; // a line less indented
       }
-      line = eol == std::string_view::npos ? source.size() : eol + 1;
+      line          = eol == std::string_view::npos ? source.size() : eol + 1;
+      progress.line = line - end;
     }
   }
 
   /*!
    * \brief Where an \ref extension::lines token matched up to \p end of \p source ends, each continued line read
    *        by \p continuation (\ref rule_indentation), with \p reference the innermost open block; none while
-   *        the text past \p source may still change it (\p final false).
+   *        the text past \p source may still change it (\p final false), \p progress then telling where to go on from.
    */
   [[nodiscard]] inline std::optional<std::size_t> lines_extent(std::string_view   source,
                                                                std::size_t        end,
                                                                const real::regex& continuation,
                                                                std::ptrdiff_t     reference,
-                                                               bool               final)
+                                                               bool               final,
+                                                               extent_progress&   progress)
   {
     const auto wait {[final](std::size_t at) {
                        return final ? std::optional<std::size_t> {at} : std::nullopt;
                      }};
-    for (std::size_t reached {end};;) {
-      const std::size_t after {past_blanks(source, reached)};
-      if (after == source.size()) {
-        return wait(reached);
+    for (std::size_t reached {end + progress.reached};; progress = {.reached = reached - end}) {
+      if (progress.line == 0) {
+        const std::size_t after {past_blanks(source, reached)};
+        if (after == source.size()) {
+          return wait(reached);
+        }
+        if (source[after] != '\n') {
+          return reached; // more on the line: a comment or another token ends the continuation
+        }
+        progress.line = after + 1 - end;
       }
-      if (source[after] != '\n') {
-        return reached; // more on the line: a comment or another token ends the continuation
-      }
-      std::size_t line {after + 1};
-      while (true) {    // the blank lines between: blanks up to their line break
+      std::size_t line {end + progress.line};
+      while (true) { // the blank lines between: blanks up to their line break
         const std::size_t first {past_blanks(source, line)};
         if (first == source.size()) {
           return wait(reached);
@@ -524,7 +539,8 @@ namespace scilex {
         if (source[first] != '\n') {
           break;
         }
-        line = first + 1;
+        line          = first + 1;
+        progress.line = line - end;
       }
       // Decided on the indentation before the line is read whole: most lines are not indented past the block.
       const std::ptrdiff_t indentation {leading_spaces(source, line)};
@@ -920,7 +936,7 @@ namespace scilex {
     {
       token,   //!< Produced a token.
       end,     //!< Reached the end of the input.
-      pending, //!< Stopped where more text could change what comes next (the caller restores its cursor).
+      pending, //!< Stopped where more text could change what comes next.
     };
 
     //! \brief The gate of a scan over a whole text: every munch may go ahead, and the end is the end.
@@ -941,23 +957,32 @@ namespace scilex {
         return true;
       }
 
-      //! \brief Nothing: a scan over the whole text never takes a step back.
-      static constexpr void before_transition(const std::vector<frame>& /*stack*/) noexcept
+      //! \brief No error run was left open: the scan never waits.
+      //! \return False.
+      [[nodiscard]] static constexpr bool run_resumed(const position& /*cursor*/) noexcept
       {
+        return false;
+      }
+
+      //! \brief How far a token is read by its lines' indentation: nothing yet.
+      //! \return \p fresh.
+      [[nodiscard]] static constexpr extent_progress& extent(std::size_t /*offset*/,
+                                                             extent_progress& fresh) noexcept
+      {
+        return fresh;
       }
     };
 
     /*!
      * \brief \ref scan_next with a gate asked before each munch: `gate.ready(mode, offset)` is false where
      *        text not yet seen could change the munch there, and `gate.at_end()` whether the end of
-     *        \p source is the end of the input; `gate.before_transition(stack)` sees the stack before each
-     *        mode transition. A scan over a whole text passes \ref whole_text; a stream (\ref token_stream)
-     *        passes one that stops at the first munch still open, and undoes the step's transitions.
+     *        \p source is the end of the input. A scan over a whole text passes \ref whole_text; a stream
+     *        (\ref token_stream) passes one that stops at the first munch still open.
      * \tparam Gate The gate's type.
      * \param[in]     source The text available.
-     * \param[in,out] cursor Current position; on \ref scan_status::pending it may have moved over skipped
-     *                matches, which the caller undoes.
-     * \param[in,out] stack  The mode stack (likewise).
+     * \param[in,out] cursor Current position; on \ref scan_status::pending it is past the skipped matches, which
+     *                no text to come can change, and at the start of an error run still open.
+     * \param[in,out] stack  The mode stack (likewise past the transitions of the skipped matches).
      * \param[out]    out    The token, on \ref scan_status::token.
      * \param[in,out] memos  What earlier munches over \p source proved.
      * \param[in,out] previous The kind of the token before (\ref scilex::end_of_input before the first);
@@ -1002,16 +1027,21 @@ namespace scilex {
           // may_start is an O(1) first-byte pre-filter that skips the bulk of the noise without a full
           // match attempt. The lexeme is the exact offending bytes.
           const position err_start {cursor};
-          advance(source, cursor, 1); // the byte at err_start is unmatched by definition
+          if (!gate.run_resumed(cursor)) {
+            advance(source, cursor, 1); // the byte at err_start is unmatched by definition
+          }
           while (cursor.offset < source.size()) {
             const std::size_t here {unit_of(mode, previous, source, cursor.offset)};
             if (!gate.ready(here, cursor.offset)) {
-              return scan_status::pending;
+              return run_waits(gate, cursor, err_start);
             }
             if (may_start(here, static_cast<unsigned char>(source[cursor.offset]))) {
-              const munch_result probe {munch_at<may_wait<Gate>>(here, source, cursor.offset, memos)};
+              const munch_result probe {munch_here(gate, here, source, cursor.offset, memos)};
               if (probe.open && !gate.at_end()) {
-                return scan_status::pending;
+                if constexpr (may_wait<Gate>::value) {
+                  gate.left_open(here, cursor.offset);
+                }
+                return run_waits(gate, cursor, err_start);
               }
               if (probe.have && probe.len > 0) {
                 break; // a match of no length (a general rule's) does not end the run
@@ -1020,7 +1050,7 @@ namespace scilex {
             advance(source, cursor, 1);
           }
           if (cursor.offset == source.size() && !gate.at_end()) {
-            return scan_status::pending; // the run may go on into text still to come
+            return run_waits(gate, cursor, err_start); // the run may go on into text still to come
           }
           out      = token {scilex::error, source.substr(err_start.offset, cursor.offset - err_start.offset),
                             err_start, mode};
@@ -1040,15 +1070,18 @@ namespace scilex {
         std::size_t       best_len {m.len};
         const position    start    {cursor};
         // Level B, in a grammar that uses it: out of this loop, which the grammars without it keep as it was.
-        if (indentation_ && !indent_token(rules_[best_idx], mode, source, start, best_len, indents, gate.at_end())) {
-          return scan_status::pending;
+        if (indentation_) {
+          extent_progress  fresh    {};
+          extent_progress& progress {gate.extent(start.offset, fresh)};
+          if (!indent_token(rules_[best_idx], mode, source, start, best_len, indents, gate.at_end(), progress)) {
+            return scan_status::pending;
+          }
         }
         advance(source, cursor, best_len);
 
         // Most tokens carry no action: testing it here keeps the out-of-line transition, and the
         // frame it sets up for its throws, off their path.
         if (rules_[best_idx].action) {
-          gate.before_transition(stack);
           apply_transition(rules_[best_idx], start, stack); // advances, then transitions (#2 on a bad pop)
         }
 
@@ -1083,7 +1116,8 @@ namespace scilex {
      * \brief Level B for the token of \p won at \p start, \p length bytes long, lexed in \p mode
      *        (\ref rule_indentation): when the rule takes part and the mode is significant, extends \p length and
      *        updates \p indents. Its extent is decided first, \p indents left as it is if the text may still change
-     *        it (\p final false). \return False when the step must wait for more text.
+     *        it (\p final false), \p progress then holding how far it was read. \return False when the step must
+     *        wait for more text.
      */
     bool indent_token(const rule&      won,
                       std::size_t      mode,
@@ -1091,7 +1125,8 @@ namespace scilex {
                       position         start,
                       std::size_t&     length,
                       indent_state&    indents,
-                      bool             final) const
+                      bool             final,
+                      extent_progress& progress) const
     {
       if (won.skip || !takes_part(won) || indent_modes_[mode] == 0) {
         return true;
@@ -1100,9 +1135,9 @@ namespace scilex {
         const std::ptrdiff_t             reference {indent_reference(won, start, indents)};
         const std::size_t                end       {start.offset + length};
         const std::optional<std::size_t> extent    {won.extend == extension::block
-                                                      ? block_extent(source, end, source.substr(start.offset, length), reference, final)
+                                                      ? block_extent(source, end, source.substr(start.offset, length), reference, final, progress)
                                                       : lines_extent(source, end, won.continuation ? *won.continuation : won.pattern,
-                                                                     reference, final)};
+                                                                     reference, final, progress)};
         if (!extent) {
           return false;
         }
@@ -1420,6 +1455,20 @@ namespace scilex {
     //! \brief Whether a scan through \p Gate may stop to wait for more text: every gate but a whole text's.
     template <typename Gate>
     using may_wait = std::bool_constant<!std::is_same_v<Gate, whole_text>>;
+
+    //! \brief Leaves open the error run from \p err_start, read as far as \p cursor, which goes back to its start.
+    //! \return \ref scan_status::pending.
+    template <typename Gate>
+    static scan_status run_waits(const Gate&     gate,
+                                 position&       cursor,
+                                 const position& err_start)
+    {
+      if constexpr (may_wait<Gate>::value) {
+        gate.run_left_open(err_start, cursor);
+      }
+      cursor = err_start;
+      return scan_status::pending;
+    }
 
     //! \brief \ref munch_at for a scan step through \p gate: a stream's munch left open at the end of its last
     //!        piece goes on from where it stood (`real::dfa_munch_progress`), so a long token fed in pieces is
@@ -2015,7 +2064,8 @@ namespace scilex {
    * more text could change its match there (`real::regex::can_extend`), and stops at the first munch
    * where one could. \ref finish lexes the rest with the end of the text as the end.
    *
-   * The stream keeps the text from the first token it has not returned, and before it the few bytes a rule
+   * The stream keeps the text from the first token it has not returned (what a skip rule takes is not kept, once
+   * decided), and before it the few bytes a rule
    * may still read there (a lookbehind's width, one code point for `\b`; `real::regex::left_context`); the
    * rest of what it returned is dropped at the next \ref feed. So memory follows the longest token, not the
    * input -- and a token's lexeme views that buffer: it is valid until the next \ref feed or \ref finish.
@@ -2082,7 +2132,7 @@ namespace scilex {
       return collect(true);
     }
 
-    //! \brief Bytes the stream holds: from the first token not yet returned to the end of what was fed.
+    //! \brief Bytes the stream holds: from the first match not yet decided to the end of what was fed.
     //! \return The count.
     [[nodiscard]] std::size_t buffered() const noexcept
     {
@@ -2090,14 +2140,6 @@ namespace scilex {
     }
 
   private:
-
-    //! \brief The stack as a transition found it: its depth and its top frame. A transition changes the
-    //!        top frame only (push and pop at the top, set in place), so these two undo it.
-    struct undo_entry
-    {
-      std::size_t depth; //!< The stack's size before the transition.
-      frame       top;   //!< Its top frame before the transition.
-    };
 
     //! \brief A munch a step left open at the end of the buffer, in a mode wholly on its DFA: the next piece goes
     //!        on from where it stood.
@@ -2108,13 +2150,59 @@ namespace scilex {
       real::dfa_munch_progress progress {};                                        //!< Where its walk stands.
     };
 
+    //! \brief An error run a step left open at the end of the buffer: the next piece goes on from where it stood.
+    struct open_run
+    {
+      std::size_t at    {std::numeric_limits<std::size_t>::max()}; //!< Where it starts, in the whole text (none: no run).
+      position    stood {0, 1, 1};                                 //!< How far it is read, in the whole text.
+    };
+
+    //! \brief A token whose extent its lines' indentation decides, left open at the end of the buffer.
+    struct open_extent
+    {
+      std::size_t     at       {std::numeric_limits<std::size_t>::max()}; //!< Where it starts, in the whole text (none: no token).
+      extent_progress progress {};                                        //!< How far it is read.
+    };
+
     //! \brief The gate a stream scans with: a munch goes ahead only where no rule of the mode can extend.
     struct gate
     {
-      const token_stream*      stream; //!< The stream (its lexer and buffer).
-      bool                     final;  //!< The end of the buffer is the end of the text.
-      std::vector<undo_entry>* undo;   //!< The step's transitions, latest last.
-      open_munch*              open;   //!< The munch the last piece left open.
+      const token_stream* stream; //!< The stream (its lexer and buffer).
+      bool                final;  //!< The end of the buffer is the end of the text.
+      open_munch*         open;   //!< The munch the last piece left open.
+      open_run*           run;    //!< The error run the last piece left open.
+      open_extent*        lines;  //!< The indented token the last piece left open.
+
+      //! \brief How far the token at \p offset of the buffer is read by its lines' indentation: nothing yet, unless the
+      //!        last piece left it open.
+      [[nodiscard]] extent_progress& extent(std::size_t      offset,
+                                            extent_progress& /*fresh*/) const noexcept
+      {
+        if (lines->at != stream->base_ + offset) {
+          *lines = {.at = stream->base_ + offset};
+        }
+        return lines->progress;
+      }
+
+      //! \brief Moves \p cursor to where the error run that starts there stood, if the last piece left one open.
+      //! \return Whether it did.
+      [[nodiscard]] bool run_resumed(position& cursor) const noexcept
+      {
+        if (run->at != stream->base_ + cursor.offset) {
+          return false;
+        }
+        cursor         = run->stood;
+        cursor.offset -= stream->base_;
+        return true;
+      }
+
+      //! \brief Records that the error run from \p start, read as far as \p stood, goes on into the next piece.
+      void run_left_open(const position& start,
+                         const position& stood) const noexcept
+      {
+        run->at    = stream->base_ + start.offset;
+        run->stood = stream->in_text(stood);
+      }
 
       //! \brief Whether the munch in unit \p mode at \p offset of the buffer is the one the last piece left open.
       [[nodiscard]] bool resumes(std::size_t mode,
@@ -2178,13 +2266,6 @@ namespace scilex {
       {
         return final;
       }
-
-      //! \brief Records what a transition is about to change, for \ref collect to undo if the step waits.
-      //! \param[in] stack The mode stack before the transition.
-      void before_transition(const std::vector<frame>& stack) const
-      {
-        undo->push_back(undo_entry {.depth = stack.size(), .top = stack.back()});
-      }
     };
 
     //! \brief Lexes the buffer from the cursor as far as the gate allows.
@@ -2194,12 +2275,10 @@ namespace scilex {
     {
       std::vector<token>  out;
       lexer::munch_memos  memos {owner_->memos_for(buffer_)};
-      const gate          g {.stream = this, .final = final, .undo = &undo_, .open = &open_};
+      const gate          g {.stream = this, .final = final, .open = &open_, .run = &run_, .lines = &lines_};
       token               next {};
       while (true) {
-        const position     saved_cursor {cursor_};
-        lexer::scan_status status       {lexer::scan_status::end};
-        undo_.clear();
+        lexer::scan_status status {lexer::scan_status::end};
         try {
           status = owner_->scan_step(buffer_, cursor_, stack_, next, memos, previous_, indents_, g);
         }
@@ -2207,16 +2286,7 @@ namespace scilex {
           finished_ = true;
           throw lex_error(e.what(), in_text(e.where()), std::move(out)); // the tokens before it, too
         }
-        if (status == lexer::scan_status::pending) {
-          // Undo any skipped matches the step went over, and their transitions.
-          cursor_ = saved_cursor;
-          for (const undo_entry& e : std::views::reverse(undo_)) {
-            stack_.resize(e.depth - 1);
-            stack_.push_back(e.top);
-          }
-          return out;
-        }
-        if (status == lexer::scan_status::end) {
+        if (status != lexer::scan_status::token) {
           return out;
         }
         next.start = in_text(next.start);
@@ -2278,8 +2348,9 @@ namespace scilex {
     std::size_t             base_     {0};            //!< Offset of the buffer's first byte in the whole text.
     position                cursor_   {0, 1, 1};      //!< Where lexing resumes, in the buffer (line and column in the text).
     std::vector<frame>      stack_;                   //!< The mode stack.
-    std::vector<undo_entry> undo_;                    //!< The transitions of the step under way (see \ref gate::undo).
     open_munch              open_;                    //!< The munch the last piece left open (see \ref gate::open).
+    open_run                run_;                     //!< The error run the last piece left open (see \ref gate::run).
+    open_extent             lines_;                   //!< The indented token the last piece left open (see \ref gate::lines).
     std::string             tail_;                    //!< Fed bytes held back: a code point not yet complete.
     bool                    finished_ {false};        //!< \ref finish was called, or a lex_error ended the text.
     int                     previous_ {end_of_input}; //!< The kind of the token before the cursor.
