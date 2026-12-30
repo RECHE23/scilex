@@ -8,6 +8,10 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **The CLI refuses what it cannot read.** A misspelt option (`--layot`), a command out of its place and an argument
+  past what the command takes end with status 2 and a message, where they were read as file names or ignored; a
+  directory given as input, an unreadable input and an output that cannot be written (`>/dev/full`, a closed pipe) end
+  with status 1, where it lexed nothing and succeeded (S-07, S-08).
 - **A stream reads what it skips, and an error run, once.** Text fed in pieces that a skip rule took was kept and read
   again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block scalar: 32 000 comment lines fed one by one
   took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no longer counts skipped text once decided.

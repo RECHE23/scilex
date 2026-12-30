@@ -337,6 +337,24 @@ example: cli
 	@$(BUILD)/bin/scilex --version | grep -qE '^scilex [0-9]+\.[0-9]+\.[0-9]+ \(REAL [0-9]+\.[0-9]+\.[0-9]+\)$$' \
 	  && echo "  --version names SciLex's version and the REAL it was built with" \
 	  || { echo "FAIL: scilex --version printed: $$($(BUILD)/bin/scilex --version)"; exit 1; }
+	@out="$$($(BUILD)/bin/scilex --example python - --layot </dev/null 2>&1)"; code=$$?; \
+	 test $$code -eq 2 && printf '%s\n' "$$out" | grep -q 'unknown option or misplaced command: --layot' \
+	  && echo "  a misspelt option is refused with status 2, not read as a file name" \
+	  || { echo "FAIL: --layot gave: $$out (exit $$code)"; exit 1; }
+	@out="$$($(BUILD)/bin/scilex --list extra 2>&1)"; code=$$?; \
+	 test $$code -eq 2 && printf '%s\n' "$$out" | grep -q 'too many arguments, from extra on' \
+	  && echo "  an argument past what the command takes is refused with status 2" \
+	  || { echo "FAIL: --list extra gave: $$out (exit $$code)"; exit 1; }
+	@out="$$($(BUILD)/bin/scilex --example python $(BUILD) 2>&1)"; code=$$?; \
+	 test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'is a directory, not an input file' \
+	  && echo "  a directory given as input fails rather than lexing as an empty file" \
+	  || { echo "FAIL: a directory as input gave: $$out (exit $$code)"; exit 1; }
+	@if [ -w /dev/full ]; then \
+	   out="$$($(BUILD)/bin/scilex --example python 2>&1 >/dev/full)"; code=$$?; \
+	   test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'cannot write the output' \
+	    && echo "  an output that cannot be written (/dev/full) fails with status 1" \
+	    || { echo "FAIL: writing to /dev/full gave: $$out (exit $$code)"; exit 1; }; \
+	 fi
 	@echo "examples: all self-checks pass"
 
 # Deterministic lexer-oracle gate (fuzz/reference.hpp): runs every property invariant

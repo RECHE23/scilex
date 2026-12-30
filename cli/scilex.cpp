@@ -28,6 +28,7 @@
  * showcase languages are defined exactly once.
  */
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -221,11 +222,37 @@ namespace {
     if (path.empty() || path == "-") {
       return read_all(std::cin);
     }
+    std::error_code failed;
+    if (std::filesystem::is_directory(std::filesystem::path {path}, failed)) {
+      throw std::runtime_error(std::string {path} + ": is a directory, not an input file");
+    }
     std::ifstream file {std::string {path}, std::ios::binary};
     if (!file) {
       throw std::runtime_error(std::string {path} + ": cannot open input file");
     }
-    return read_all(file);
+    std::string text {read_all(file)};
+    if (file.bad()) {
+      throw std::runtime_error(std::string {path} + ": cannot read input file");
+    }
+    return text;
+  }
+
+  //! \brief The most positional arguments \p command takes, itself included.
+  std::size_t most_arguments(std::string_view command)
+  {
+    if (command == "--example") {
+      return 3; // --example <lang> [file|-]
+    }
+    if (command == "--version" || command == "--help" || command == "-h" || command == "--list" || command == "--check") {
+      return 1;
+    }
+    return 2; // <grammar.lex> [file|-]
+  }
+
+  //! \brief Whether \p arg is one of the commands that come first (`--list`, `--example`, ...).
+  bool is_command(std::string_view arg)
+  {
+    return arg == "--version" || arg == "--help" || arg == "-h" || arg == "--list" || arg == "--check" || arg == "--example";
   }
 
   const example* find(std::string_view name)
@@ -332,6 +359,49 @@ namespace {
          }, layout, scilex::tab_policy::columns);
     return 0;
   }
+
+  //! \brief Runs \p command; the exit status, the errors reported on stderr.
+  int run(std::string_view                     command,
+          const std::vector<std::string_view>& args,
+          std::optional<bool>                  layout,
+          scilex::error_policy                 errors,
+          scilex::column_unit                  columns)
+  {
+    try {
+      if (command == "--version") {
+        std::cout << "scilex " << SCILEX_VERSION_STRING << " (REAL " << REAL_VERSION_STRING << ")\n";
+        return 0;
+      }
+      if (command == "--help" || command == "-h") {
+        usage(std::cout);
+        return 0;
+      }
+      if (command == "--list") {
+        return list();
+      }
+      if (command == "--check") {
+        return check();
+      }
+      if (command == "--example") {
+        return run_example(args, layout, errors, columns);
+      }
+      return run_grammar(args, layout.value_or(false), errors, columns);
+    }
+    catch (const scilex::lex_error& error) {
+      std::cerr << "lex error at " << error.where().line << ':' << error.where().column << ": " << error.what()
+                << '\n';
+      return 1;
+    }
+    catch (const scilex::layout_error& error) {
+      std::cerr << "layout error at " << error.where().line << ':' << error.where().column << ": " << error.what()
+                << '\n';
+      return 1;
+    }
+    catch (const std::exception& error) {
+      std::cerr << "error: " << error.what() << '\n';
+      return 1;
+    }
+  }
 } // namespace
 
 int main(int    argc,
@@ -364,6 +434,11 @@ int main(int    argc,
     else if (arg == "--columns=utf16") {
       columns = scilex::column_unit::utf16;
     }
+    else if (arg.size() > 1 && arg.front() == '-' && !(args.empty() && is_command(arg))) {
+      // A misspelt option, or a command out of its place: refused rather than read as a file name.
+      std::cerr << "scilex: unknown option or misplaced command: " << arg << " (try --help)\n";
+      return 2;
+    }
     else {
       args.push_back(arg);
     }
@@ -374,38 +449,15 @@ int main(int    argc,
   }
 
   const std::string_view command {args[0]};
-  try {
-    if (command == "--version") {
-      std::cout << "scilex " << SCILEX_VERSION_STRING << " (REAL " << REAL_VERSION_STRING << ")\n";
-      return 0;
-    }
-    if (command == "--help" || command == "-h") {
-      usage(std::cout);
-      return 0;
-    }
-    if (command == "--list") {
-      return list();
-    }
-    if (command == "--check") {
-      return check();
-    }
-    if (command == "--example") {
-      return run_example(args, layout, errors, columns);
-    }
-    return run_grammar(args, layout.value_or(false), errors, columns);
+  if (args.size() > most_arguments(command)) {
+    std::cerr << "scilex: too many arguments, from " << args[most_arguments(command)] << " on (try --help)\n";
+    return 2;
   }
-  catch (const scilex::lex_error& error) {
-    std::cerr << "lex error at " << error.where().line << ':' << error.where().column << ": " << error.what()
-              << '\n';
+  const int status {run(command, args, layout, errors, columns)};
+  // A failed write (a full disk, a closed pipe) is a failure, not a success with a truncated output.
+  if (!(std::cout << std::flush)) {
+    std::cerr << "error: cannot write the output\n";
     return 1;
   }
-  catch (const scilex::layout_error& error) {
-    std::cerr << "layout error at " << error.where().line << ':' << error.where().column << ": " << error.what()
-              << '\n';
-    return 1;
-  }
-  catch (const std::exception& error) {
-    std::cerr << "error: " << error.what() << '\n';
-    return 1;
-  }
+  return status;
 }
