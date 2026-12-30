@@ -17,7 +17,7 @@ def expected_block(source: str) -> str:
 
 
 def readme_block(readme: str) -> str:
-    start = readme.index("## C++ API\n")
+    start = readme.index("## Quick start\n")
     start = readme.index("```cpp\n", start) + len("```cpp\n")
     return readme[start:readme.index("```\n", start)]
 
@@ -34,7 +34,7 @@ def check(source: str, readme: str) -> list[str]:
 
 def self_test() -> int:
     source = "int main() {\n  // [quickstart]\n  int x {1};\n  // [/quickstart]\n}\n"
-    good = "## C++ API\n\n```cpp\n#include <scilex/scilex.hpp>\n\nint x {1};\n```\n"
+    good = "## Quick start\n\n```cpp\n#include <scilex/scilex.hpp>\n\nint x {1};\n```\n"
     cases = [("the same block", good, False),
              ("a changed line", good.replace("{1}", "{2}"), True),
              ("an extra line", good.replace("int x {1};\n", "int x {1};\nx = 3;\n"), True),

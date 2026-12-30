@@ -72,7 +72,12 @@ $ scilex --list                       # the built-in example grammars
 $ scilex --version                    # SciLex's version and the REAL it was built with
 $ scilex --example json file.json     # lex a file with one
 $ scilex --example python --layout    # or its bundled sample, with INDENT and DEDENT
-$ echo 'x = 41 + 1' | scilex my.lex   # or with a .lex grammar of your own (stdin when no file is given)
+$ cat my.lex                          # or with a .lex grammar of your own
+WS	\s+	skip
+NUMBER	[0-9]+(\.[0-9]+)?
+IDENT	[A-Za-z_][A-Za-z0-9_]*
+OP	<=|>=|==|!=|[-+*/%=<>]
+$ echo 'x = 41 + 1' | scilex my.lex   # stdin when no file is given
 # columns: bytes
 IDENT	x	1:1
 OP	=	1:3
