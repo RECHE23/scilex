@@ -328,7 +328,8 @@ namespace scilex {
     {
       std::size_t                   transition_column {0};
       std::size_t                   at                {0};
-      std::vector<std::string_view> given; // each option's name, `=` included: a second one would silently win
+      std::vector<std::string_view> given;                 // each option's name, `=` included: a second one would silently win
+      std::size_t                   layout_column     {0}; // the first indent= or extend=, which a skip rule cannot take
       while (at < options.size()) {
         if (options[at] == ' ') {
           ++at;
@@ -396,6 +397,7 @@ namespace scilex {
           out.at_line_start = word == "line_start";
         }
         else if (word.starts_with("indent=")) {
+          layout_column = layout_column != 0 ? layout_column : col;
           const std::string_view role {word.substr(7)};
           if (role == "entry") {
             out.indent = indent_role::entry;
@@ -414,6 +416,7 @@ namespace scilex {
           }
         }
         else if (word.starts_with("extend=")) {
+          layout_column = layout_column != 0 ? layout_column : col;
           const std::string_view how {word.substr(7)};
           if (how == "block") {
             out.extend = extension::block;
@@ -443,6 +446,9 @@ namespace scilex {
                                       "continue= or fragment)"));
         }
         at = end;
+      }
+      if (out.skip && layout_column != 0) {
+        throw grammar_error(origin, line, layout_column, "a skip rule emits no token, so it takes no part in the indentation");
       }
       return transition_column;
     }

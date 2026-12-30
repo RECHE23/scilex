@@ -146,6 +146,12 @@ namespace {
     EXPECT(parsed.rules[5].continuation && parsed.rules[5].continuation->match("ab", 0).end() == 2);
     EXPECT_EQ(refusal("A\ta\tindent=side\n").cause(), "unknown role 'indent=side' (expected entry, key, value or reset)");
     EXPECT_EQ(refusal("A\ta\textend=far\n").cause(), "unknown extension 'extend=far' (expected block or lines)");
+    // A skip rule with a part in the indentation, at that option (S-13: it came from the lexer, with no line).
+    const scilex::grammar_error skipped_role {refusal("A\ta\nB\tb\tskip indent=entry\n")};
+    EXPECT_EQ(skipped_role.line(), 2U);
+    EXPECT_EQ(skipped_role.column(), 10U);
+    EXPECT_EQ(skipped_role.cause(), "a skip rule emits no token, so it takes no part in the indentation");
+    EXPECT_EQ(refusal("A\ta\textend=block skip\n").column(), 5U);
     EXPECT_EQ(refusal("A\ta\textend=lines continue=\n").cause(), "empty name in continue=");
     EXPECT_EQ(refusal("A\ta\textend=lines continue=B\n").cause(), "no fragment or rule is named 'B' (continue= names one)");
     const scilex::grammar_error unextended {refusal("A\ta\tcontinue=A\n")};
