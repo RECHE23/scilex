@@ -8,6 +8,9 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line
+  are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the key `--`. The Fortran grammar
+  documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/` (S-14).
 - **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
   "rule N" with no place in the file (S-13).
 - **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"

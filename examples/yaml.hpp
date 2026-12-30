@@ -155,16 +155,20 @@ namespace scilex::examples::yaml {
     // something other than a blank follows), and goes on over a `:` or a `#` glued to its neighbours and over
     // blanks followed by more of it; `: ` and ` #` end it, as do a flow's `,` `[` `]` `{` `}` inside a flow. Each
     // element starts differently, so the first match is the longest and both modes stay on their DFAs.
-    // A reserved `@` or a backquote may start one too: YAML refuses them there. A run of `-` starts one only
-    // before a character neither blank nor `-`, so that `---` followed by a blank is a document marker and not
-    // the start of a longer scalar (`--- |` is a marker, then a block scalar); `--x` stays a scalar. Spelled
-    // out branch by branch (`-[^\s-]|--[^\s-]|---[^\s]`), the same set took the general engine 16 times as long.
+    // A reserved `@` or a backquote may start one too: YAML refuses them there. At the start of a line a run of `-`
+    // starts one before a character neither blank nor `-`, or when it is four or more long, so that `---` followed by
+    // a blank is a document marker and not the start of a longer scalar (`--- |` is a marker, then a block scalar);
+    // `--x` and `----` stay scalars, as `--` followed by a blank does (`dashes`), as in PyYAML. A lone `-` before
+    // `: ` stays an entry (PyYAML: the key `-`); telling them apart takes an assertion, off the DFA. Spelled out branch by
+    // branch (`-[^\s-]|--[^\s-]|---[^\s]`), the same set took the general engine 16 times as long.
     const std::string block_more   {R"re(([^\s:]|:[^\s]|[ \t]+([^\s:#]|:[^\s]))*)re"};
-    const std::string block_first  {R"re([^\s\-?:,\[\]{}#&*!|>'"%]|[?:][^\s]|-+[^\s-])re"};
+    const std::string block_first  {R"re([^\s\-?:,\[\]{}#&*!|>'"%]|[?:][^\s]|-+([^\s:-]|:[^\s])|----)re"};
     // Past the start of a line no document marker can begin: a `-` before anything but a blank starts a scalar.
     const std::string inside_first {R"re([^\s\-?:,\[\]{}#&*!|>'"%]|[?:][^\s]|-[^\s])re"};
     // A continued line, from its first non-blank: any character but a blank, and `#` or `: ` that would end it.
     const std::string continued    {R"re(([^\s:#]|:[^\s]))re" + block_more};
+    // `--` before a blank or the end of the line: its scalar goes on only past blanks, so no third `-` makes a marker.
+    const std::string dashes       {R"re(--([ \t]+([^\s:#]|:[^\s]))re" + block_more + ")?"};
     const std::string flow_first   {R"re([^\s\-?:,\[\]{}#&*!|>'"%@`]|[-?:][^\s,\[\]{}])re"};
     // Inside a flow a plain scalar goes on over line breaks too (PyYAML folds `[x\n  y]` into one scalar, `x y`).
     const std::string flow_more    {R"re(([^\s:,\[\]{}]|:[^\s,\[\]{}]|\s+([^\s:#,\[\]{}]|:[^\s,\[\]{}]))*)re"};
@@ -197,9 +201,11 @@ namespace scilex::examples::yaml {
     rules.push_back(indented(rule(dash, R"re(-)re", root), role::entry)); // before the scalar (see the dash note)
     // ascii \s: DFA-eligible. Continued on the lines indented past its block.
     for (const bool line_start : {true, false}) {
-      scilex::rule plain {indented(rule(scalar, "(" + (line_start ? block_first : inside_first) + ")" + block_more, root, false,
-                                        std::nullopt, real::flags::ascii),
-                                   role::key, scilex::extension::lines)};
+      const std::string pattern {"(" + (line_start ? block_first : inside_first) + ")" + block_more
+                                 + (line_start ? "|" + dashes : std::string {})};
+      scilex::rule plain        {indented(rule(scalar, pattern, root, false,
+                                               std::nullopt, real::flags::ascii),
+                                          role::key, scilex::extension::lines)};
       plain.continuation.emplace(continued, real::flags::ascii);
       plain.at_line_start = line_start;
       rules.push_back(std::move(plain));
@@ -351,11 +357,17 @@ nested:
       const std::vector<scilex::token> flowing {lex.tokenize("[p\n  q]\n")};
       const std::vector<scilex::token> crlf    {lex.tokenize("%YAML 1.2\r\n---\r\n")};
       const std::vector<scilex::token> named   {lex.tokenize("&a: x\n*b: y\n")};
+      // A run of `-` other than the marker `---` is a scalar at the start of a line, as in PyYAML (S-14).
+      const std::vector<scilex::token> four    {lex.tokenize("----\n")};
+      const std::vector<scilex::token> two     {lex.tokenize("-- x\n")};
+      const std::vector<scilex::token> keyed   {lex.tokenize("--: y\n")};
       if (!kinds_are(named, {anchor, colon, scalar, alias, colon, scalar}) || named[0].lexeme != "&a"
           || !kinds_are(marker, {scalar, colon, scalar, scalar, colon, scalar, document, scalar}) || marker[2].lexeme != "--- x"
           || marker[5].lexeme != "..."
           || !kinds_are(flowing, {flow_open, scalar, flow_close}) || flowing[1].lexeme != "p\n  q"
-          || !kinds_are(crlf, {directive, document}) || crlf[0].lexeme != "%YAML 1.2") {
+          || !kinds_are(crlf, {directive, document}) || crlf[0].lexeme != "%YAML 1.2"
+          || !kinds_are(four, {scalar}) || four[0].lexeme != "----" || !kinds_are(two, {scalar}) || two[0].lexeme != "-- x"
+          || !kinds_are(keyed, {scalar, colon, scalar}) || keyed[0].lexeme != "--") {
         return false;
       }
     }

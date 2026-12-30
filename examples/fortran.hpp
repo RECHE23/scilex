@@ -19,7 +19,10 @@
  * programs commonly give their own variables and intrinsics (`len`, `kind`, `data`, `error`) stay names.
  *
  * Honest scope: fixed form (column 6 continuation, column 1 comments) is a different grammar; keywords are
- * words, not statements (`end do` is two keywords, `enddo` one), which is what a parser wants.
+ * words, not statements (`end do` is two keywords, `enddo` one), which is what a parser wants. The `(/` and `/)`
+ * of an array constructor take the operator out of `interface operator(/)`, `operator(//)` and `operator(/=)`:
+ * `(/`, `)` or `(/`, `/)` where a compiler, knowing the `operator` before it, reads `(`, the operator, `)`. A parser
+ * that meets `operator` followed by `(/` splits it back.
  */
 #ifndef SCILEX_EXAMPLE_FORTRAN_HPP
 #define SCILEX_EXAMPLE_FORTRAN_HPP
