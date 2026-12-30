@@ -53,14 +53,16 @@ the rule with the **longest** match is kept, and a strict `>` comparison keeps t
 A rule flagged `skip` (whitespace, comments) consumes its bytes but emits no token.
 
 Every emitted \ref scilex::token carries its \ref scilex::position — a 0-based byte
-`offset`, a 1-based `line`, and a 1-based byte `column` — tracked as the cursor
+`offset`, a 1-based `line`, and a 1-based `column`, in bytes unless the lexer was built with
+another \ref scilex::column_unit (code points, UTF-16 units) — tracked as the cursor
 advances over the consumed bytes (a `\n` bumps the line and resets the column). A
 position matched by **no** rule throws a \ref scilex::lex_error carrying that byte's
-position, so an error points at the exact spot.
+position, so an error points at the exact spot; under \ref scilex::error_policy::token the
+lexer emits one \ref scilex::error token over the run of such bytes instead, and goes on.
 
 \note Tokens are **non-owning**: each \ref scilex::token's `lexeme` is a
-`std::string_view` into the source. Tokenization's only allocation is the token
-vector itself (and `scan` allocates not even that).
+`std::string_view` into the source. Besides the token vector, a scan allocates only its own
+small state — its mode stack and the memos of its walk — which `scan` keeps instead of a vector.
 
 \section x_layout 4. Indentation layout: NEWLINE / INDENT / DEDENT
 
@@ -154,7 +156,7 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
   bucket plus the *general* rules — those with no fixed leading byte (classes, escapes,
   anchors, alternations, an optional lead, or any compile flag) — are tried. This keeps
   tokenization essentially rule-count-independent (≈5× faster on a realistic 46-rule lexer;
-  see BENCHMARKS.md §B3), with behaviour unchanged (the general fallback is conservative, so
+  see BENCHMARKS.md, *Rule-count scaling*), with behaviour unchanged (the general fallback is conservative, so
   a rule is never wrongly skipped). Bucketing *class*-led rules too is a possible further
   step, not yet warranted by data.
 - **Modes (contextual lexing).** A rule may carry `in_mode` (the modes it is active
@@ -164,7 +166,8 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
 - **DFA fast path (automatic).** Every mode (\ref scilex::dfa_policy::automatic, the default; or
   only those named in `dfa_modes` under \ref scilex::dfa_policy::requested) is recognized by a single
   \c real::dfa pass (a capture-free maximal-munch DFA over the mode's rules) instead of
-  the per-rule scan — 3.2–17× on the full token path of the example grammars (BENCHMARKS.md), least
+  the per-rule scan — 3.2–37.4× on the full token path of the nine example grammars wholly on it, 1.4–4.1× on the
+  four that keep a rule on Pike (BENCHMARKS.md), least
   where the per-rule scan is already fast (`json`) or the token stream densest (`math`), where the
   per-token cost dominates.
   Best-effort, per rule: at construction the constructor **decides**, exactly and not by
@@ -193,9 +196,10 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
   (\ref scilex::lexer::layout_roles): the node past an entry opens a block at its column
   when it is an entry or a value follows it on its line (the compact `- key: v`), and a
   deeper line opens one only as a collection — the blocks PyYAML's indentation stack opens.
-- **Byte columns.** A `column` counts bytes, matching REAL's UTF-8 byte model: an
+- **Byte columns by default.** A `column` counts bytes, matching REAL's UTF-8 byte model: an
   ASCII column equals a character column, but a multibyte codepoint spans several
-  byte columns.
+  byte columns. A lexer built with \ref scilex::column_unit::codepoints or
+  \ref scilex::column_unit::utf16 counts in that unit instead; the offset stays in bytes.
 - **Layout** uses the byte column of a line's first token as its indentation width,
   unless given the source and \ref scilex::tab_policy::python (CPython's tab rule).
   Implicit line-continuation inside brackets
@@ -214,8 +218,9 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
   \ref scilex::newline, \ref scilex::indent and \ref scilex::dedent (`layout.hpp`).
 - Errors carry a position: \ref scilex::lex_error, \ref scilex::layout_error.
 
-For the performance baseline (honest: `re` wins benign throughput, SciLex wins on
-ReDoS), see BENCHMARKS.md. For the regex engine underneath, see REAL's
+For the performance baseline (honest about where SciLex wins and where it does not: ahead of `re`
+on the benign case measured, linear where `re` explodes on ReDoS, behind flex's generated scanner),
+see BENCHMARKS.md. For the regex engine underneath, see REAL's
 own "How REAL Works" guided tour.
 
 \section x_portability 9. A portability rule: no libc++ std::hash in shipped headers

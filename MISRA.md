@@ -7,8 +7,8 @@ a synthetic translation unit instantiates the lexer so the code is checked). The
 the checks left disabled there because they conflict with idiomatic header-library choices — apply to
 SciLex as they do to the rest of the ecosystem and are documented in SciForge's own MISRA notes.
 
-SciLex adds no repo-specific disabled checks. It carries exactly **two** in-source suppressions, each a
-proven false positive with a structural reason to suppress rather than rewrite:
+SciLex adds no repo-specific disabled checks. It carries exactly **two** in-source suppressions, each with a
+structural reason to suppress rather than rewrite:
 
 ## Suppressions
 
@@ -20,12 +20,12 @@ false positive: the index comes from the dispatch tables, which only ever hold v
 defensive bounds/null guard here would be an **unreachable branch**, which the 100%-4D coverage gate
 rejects — so the false positive is suppressed at the site rather than papered over with dead code.
 
-### `bugprone-random-generator-seed` / `cert-msc32-c` / `cert-msc51-cpp` (lexer.hpp)
+### `cppcoreguidelines-macro-usage` / `cppcoreguidelines-macro-to-enum` / `modernize-macro-to-enum` (version.hpp)
 
-The build-time DFA equivalence audit uses a `std::mt19937` seeded with a **fixed constant** to generate
-local probe strings. The fixed seed is correct by design: the audit must be reproducible, and the RNG
-has **no security role** — it produces no tokens, identifiers, or cryptographic material. A
-non-deterministic seed would make the audit flaky for no benefit.
+`SCILEX_VERSION_MAJOR`, `_MINOR` and `_PATCH` are macros on purpose: a consumer reads them in `#if`, where no
+`constexpr` constant or enumerator is visible, `SCILEX_VERSION_STRING` is built from them by stringization, which only
+the preprocessor does, and `make release-bump` and `make version-check` rewrite and read them by their `#define`
+lines. The block that defines them is suppressed for these three checks alone.
 
 Every other MISRA-relevant concern is handled by keeping the check enabled and satisfying it, not by
 deviating.

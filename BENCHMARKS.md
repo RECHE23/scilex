@@ -54,7 +54,7 @@ machine-generated input.
 | input | winner | why |
 | --- | --- | --- |
 | benign token soup | **SciLex** (2.1×) | the rule set runs on a DFA by default, one table step per byte |
-| drawn rule sets and inputs | **SciLex** (4.6×, every case) | the same DFA; without it 1.6×, `re` ahead on few rules with long comments and strings |
+| drawn rule sets and inputs | **SciLex** (5.0×, every case) | the same DFA; without it 1.8×, `re` ahead on few rules with long comments and strings |
 | adversarial / ReDoS | **SciLex** (linear vs exponential) | REAL is linear-time and ReDoS-safe; `re` backtracks catastrophically |
 | untrusted / machine-generated | **SciLex** | no rule backtracks, so no input is exponential; the worst case is quadratic, only through a rule left on Pike, not a cliff |
 | a fixed grammar compiled ahead of time | **flex** (~6× the binding) | a code-generated scanner; SciLex keeps the grammar as runtime data |

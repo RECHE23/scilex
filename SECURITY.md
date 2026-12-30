@@ -55,8 +55,9 @@ attacker input, but it still carries two costs a grammar author should know:
 
 - **DFA build cost.** Every mode is tried for the DFA fast path (`dfa_policy::automatic`, the
   default), which builds a `real::dfa` at construction. Subset construction is bounded by a hard **65 536-state cap** (in `real::dfa`): a
-  grammar whose mode would exceed it raises `dfa_error` rather than consuming unbounded time or memory.
-  The token stream is unaffected either way (Pike is the floor).
+  construction that would exceed it stops there (`real::dfa_error`, caught by the lexer) and the mode's rules
+  stay on Pike, rather than consuming unbounded time or memory; nothing is raised to the caller, and
+  `dfa_modes_active()` shows which modes kept a DFA. The token stream is unaffected either way (Pike is the floor).
 - **Recovery cost of a non-fail-fast rule.** Under `error_policy::token`, an unanchored, greedy rule
   that scans far before failing (a `.*x`-style rule with no distinguishing first byte) pays that scan at
   *every* position of a long error run — O(remaining) per position, quadratic on hostile input. This is

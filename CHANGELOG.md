@@ -45,6 +45,12 @@ fuzz oracle.
   move with it.
 
 ### Development
+- The documentation says what the code does (S-17): a stream's `feed` and `finish` release the GIL past 4 KB
+  (the README said they held it); `make install-cli` installs the CLI (`make install` is `pip install .`); the CLI's
+  output opens with `# columns: <unit>`; a DFA past REAL's state cap leaves its mode on Pike, nothing raised
+  (SECURITY.md said `dfa_error` was raised); `MISRA.md` names the suppressions the headers hold; the speed-ups,
+  construction times and grammar count quoted in the README and the design tour are BENCHMARKS.md's current ones, and
+  the tour counts columns in the lexer's unit and names the recovery policy.
 - The docs and release workflows check REAL out at its tag, v2026.12.0, where they took its default branch, and
   `tools/check_real_pins.py` (in `make check-pins` and CI) holds every checkout of REAL to CMake's `SCILEX_REAL_TAG` (S-15).
 - The benchmarks re-stamped on 2026-10-25 against real-regex 2026.10.19 (`BENCHMARKS.md`): with the lexer and

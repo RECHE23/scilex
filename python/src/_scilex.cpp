@@ -1207,7 +1207,8 @@ PyObject* stream_token_list(const stream_state& state, const std::vector<scilex:
 }
 
 // _scilex.stream_feed(stream, chunk) -> list: appends chunk (str or bytes, the type of the first chunk)
-// and returns the tokens no text still to come can change. Holds the GIL: a stream is one caller's.
+// and returns the tokens no text still to come can change. A piece of 4 KB or more is lexed with the GIL
+// released, under the stream_claim that refuses a second caller.
 PyObject* scilex_stream_feed(PyObject* /*self*/, PyObject* args)
 {
     PyObject* capsule   = nullptr;
