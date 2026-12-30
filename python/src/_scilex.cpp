@@ -725,6 +725,7 @@ PyObject* scilex_compile(PyObject* /*self*/, PyObject* args)
             }
             int         kind        = 0;
             const char* pattern     = nullptr;
+            Py_ssize_t  pattern_len = 0; // s#: a NUL in the pattern is a byte of it, as in C++
             int         skip        = 0;
             PyObject*   in_mode_obj = nullptr; // optional 4th field (borrowed)
             PyObject*   action_obj  = nullptr; // optional 5th field (borrowed)
@@ -734,12 +735,14 @@ PyObject* scilex_compile(PyObject* /*self*/, PyObject* args)
             PyObject*   extend_obj  = nullptr; // optional 9th field (borrowed)
             PyObject*   cont_obj    = nullptr; // optional 10th field (borrowed)
             PyObject*   line_obj    = nullptr; // optional 11th field (borrowed)
-            const int   parsed      = PyArg_ParseTuple(item, "isp|OOOOOOOO", &kind, &pattern, &skip, &in_mode_obj,
+            const int   parsed      = PyArg_ParseTuple(item, "is#p|OOOOOOOO", &kind, &pattern, &pattern_len, &skip, &in_mode_obj,
                                                        &action_obj, &after_obj, &not_obj, &indent_obj, &extend_obj,
                                                        &cont_obj, &line_obj);
             // pattern, in_mode_obj and action_obj all borrow from `item` — read them
             // (copying through) before releasing it.
-            std::string                        pattern_copy {parsed != 0 && pattern != nullptr ? pattern : ""};
+            std::string                        pattern_copy {parsed != 0 && pattern != nullptr
+                                                             ? std::string {pattern, static_cast<std::size_t>(pattern_len)}
+                                                             : std::string {}};
             std::vector<std::string>           in_mode;
             std::optional<scilex::mode_action> action;
             std::vector<int>                   after;

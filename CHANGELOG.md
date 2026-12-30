@@ -8,6 +8,7 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **Python takes a pattern that holds a NUL**, as C++ does: the binding refused it with "embedded null character" (S-11).
 - **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
   read-only properties, as they are, where the stubs let a type checker accept an assignment that fails (S-10).
 - **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
