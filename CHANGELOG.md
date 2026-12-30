@@ -8,6 +8,9 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
+  `layout(tokens, "paren")` took the modes `p`, `a`, `r`, `e`, `n`, and `Lexer`'s `insignificant_modes=` and
+  `dfa_modes=` failed on an "unknown mode 'f'" (S-09).
 - **The CLI refuses what it cannot read.** A misspelt option (`--layot`), a command out of its place and an argument
   past what the command takes end with status 2 and a message, where they were read as file names or ignored; a
   directory given as input, an unreadable input and an output that cannot be written (`>/dev/full`, a closed pipe) end

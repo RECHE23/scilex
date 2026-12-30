@@ -662,6 +662,23 @@ class LayoutAwarenessTests(unittest.TestCase):
             scilex.Lexer([(0, r"a", False)], insignificant_modes=["nope"])
 
 
+    def test_a_bare_str_of_modes_is_refused(self):  # S-09: it would read as its letters
+        rules = [(0, "a"), (1, "b", False, ["flow"])]
+        refused = {
+            "Lexer insignificant_modes": lambda: scilex.Lexer(rules, insignificant_modes="flow"),
+            "Lexer dfa_modes": lambda: scilex.Lexer(rules, dfa_modes="default"),
+            "Layout": lambda: scilex.Layout("flow"),
+            "layout": lambda: scilex.layout([], "flow"),
+            "Grammar": lambda: scilex.Grammar(rules, ["A", "B"], "flow"),
+        }
+        for name, call in refused.items():
+            with self.subTest(name):
+                with self.assertRaises(TypeError) as caught:
+                    call()
+                self.assertIn("not a bare str (write ['", str(caught.exception))
+        self.assertEqual(scilex.Lexer(rules, insignificant_modes=["flow"]).insignificant_modes, ["flow"])
+
+
 class BindingErrorMessageTests(unittest.TestCase):
     """Direct _scilex checks: the Python wrapper normalizes these, so they exercise the C
     binding's own validation (a hand-written parser may call _scilex.compile directly)."""

@@ -139,7 +139,7 @@ class Grammar:
     def __init__(self, rules, names, insignificant_modes=()):
         self.rules = rules
         self.names = names
-        self.insignificant_modes = list(insignificant_modes)
+        self.insignificant_modes = _mode_list(insignificant_modes, "insignificant_modes")
 
     def name(self, kind):
         """The name of ``kind``, or ``"?"`` for a kind no rule of this grammar has (a reserved kind)."""
@@ -252,6 +252,13 @@ def _attach_position(exc, source=None, base=0):
     after = data[here_end:end].decode("utf-8", "replace")
     exc.context = f"{before}‹{here}›{after}"
     exc.args = (f"{exc}; at line {exc.line}, column {exc.column}: {exc.context}",)
+
+
+def _mode_list(modes, field):
+    """`modes`, an iterable of mode names, as a list; a bare str is refused, which would read as its letters."""
+    if isinstance(modes, str):
+        raise TypeError(f"{field} must be an iterable of mode names, not a bare str (write [{modes!r}])")
+    return list(modes)
 
 
 def _normalize_kinds(kinds, index, field):
@@ -420,7 +427,7 @@ class Lexer:
         self._rules = normalized
         self._entry_kinds = sorted({rule[0] for rule in normalized if len(rule) > 7 and rule[7] == "entry"})
         self._value_kinds = sorted({rule[0] for rule in normalized if len(rule) > 7 and rule[7] == "value"})
-        self._dfa_modes = [str(mode) for mode in dfa_modes]
+        self._dfa_modes = [str(mode) for mode in _mode_list(dfa_modes, "dfa_modes")]
         self._errors = errors
         self._columns = columns
         # The C++ ctor validates dfa_modes against the interned modes (raising error on
@@ -430,7 +437,7 @@ class Lexer:
             if len(entry) > 3:
                 known.update(entry[3]) # the rule's in_mode names
         self._insignificant = []
-        for mode in insignificant_modes:
+        for mode in _mode_list(insignificant_modes, "insignificant_modes"):
             if mode not in known:
                 raise ValueError(f"insignificant_modes: unknown mode {mode!r}")
             self._insignificant.append(mode)
@@ -721,7 +728,7 @@ class Layout:
     dedent_kind = DEDENT
 
     def __init__(self, insignificant_modes=(), entry_kinds=(), value_kinds=()):
-        self._insignificant = [str(mode) for mode in insignificant_modes]
+        self._insignificant = [str(mode) for mode in _mode_list(insignificant_modes, "insignificant_modes")]
         self._entry_kinds = list(entry_kinds)
         self._value_kinds = list(value_kinds)
 
