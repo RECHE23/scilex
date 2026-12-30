@@ -74,6 +74,8 @@ fuzz oracle.
   move with it.
 
 ### Development
+- `pyproject.toml` links the release notes and carries the classifier `Typing :: Typed` (the package ships its
+  stubs and `py.typed`).
 - CI's `commits` job runs `tools/check_commits.sh`: every commit is the maintainer's alone, no AI tool or agent
   credited in a message or named as author or committer (norm Q17).
 - The tests and every C++ program the Makefile builds compile with the family's warnings, `-Wshadow -Wconversion

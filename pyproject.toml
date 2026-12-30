@@ -30,6 +30,7 @@ classifiers = [
     "Topic :: Software Development :: Compilers",
     "Topic :: Software Development :: Libraries",
     "Operating System :: OS Independent",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -37,6 +38,7 @@ Homepage = "https://github.com/RECHE23/scilex"
 Repository = "https://github.com/RECHE23/scilex"
 Documentation = "https://reche23.github.io/scilex/"
 Issues = "https://github.com/RECHE23/scilex/issues"
+"Release notes" = "https://github.com/RECHE23/scilex/blob/main/CHANGELOG.md"
 
 # The `scilex` package lives under python/; the C++ binding source under
 # python/src; the headers it compiles against under include/ (root).
