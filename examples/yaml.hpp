@@ -158,8 +158,9 @@ namespace scilex::examples::yaml {
     // A reserved `@` or a backquote may start one too: YAML refuses them there. At the start of a line a run of `-`
     // starts one before a character neither blank nor `-`, or when it is four or more long, so that `---` followed by
     // a blank is a document marker and not the start of a longer scalar (`--- |` is a marker, then a block scalar);
-    // `--x` and `----` stay scalars, as `--` followed by a blank does (`dashes`), as in PyYAML. A lone `-` before
-    // `: ` stays an entry (PyYAML: the key `-`); telling them apart takes an assertion, off the DFA. Spelled out branch by
+    // `--x` and `----` stay scalars, as `--` followed by a blank does (`dashes`), as in PyYAML. At the start of a line,
+    // `-: y` stays an entry (PyYAML: the key `-`) and `---: y` a document marker (PyYAML: the key `---`, since no blank
+    // follows `---`); telling either apart takes a lookahead assertion, off the DFA. Spelled out branch by
     // branch (`-[^\s-]|--[^\s-]|---[^\s]`), the same set took the general engine 16 times as long.
     const std::string block_more   {R"re(([^\s:]|:[^\s]|[ \t]+([^\s:#]|:[^\s]))*)re"};
     const std::string block_first  {R"re([^\s\-?:,\[\]{}#&*!|>'"%]|[?:][^\s]|-+([^\s:-]|:[^\s])|----)re"};
@@ -361,13 +362,16 @@ nested:
       const std::vector<scilex::token> four    {lex.tokenize("----\n")};
       const std::vector<scilex::token> two     {lex.tokenize("-- x\n")};
       const std::vector<scilex::token> keyed   {lex.tokenize("--: y\n")};
+      // Stated DFA limit (no lookahead on `---` or `-`): `---: y` starts with `document` (PyYAML reads the key `---`).
+      const std::vector<scilex::token> limit   {lex.tokenize("---: y\n")};
       if (!kinds_are(named, {anchor, colon, scalar, alias, colon, scalar}) || named[0].lexeme != "&a"
           || !kinds_are(marker, {scalar, colon, scalar, scalar, colon, scalar, document, scalar}) || marker[2].lexeme != "--- x"
           || marker[5].lexeme != "..."
           || !kinds_are(flowing, {flow_open, scalar, flow_close}) || flowing[1].lexeme != "p\n  q"
           || !kinds_are(crlf, {directive, document}) || crlf[0].lexeme != "%YAML 1.2"
           || !kinds_are(four, {scalar}) || four[0].lexeme != "----" || !kinds_are(two, {scalar}) || two[0].lexeme != "-- x"
-          || !kinds_are(keyed, {scalar, colon, scalar}) || keyed[0].lexeme != "--") {
+          || !kinds_are(keyed, {scalar, colon, scalar}) || keyed[0].lexeme != "--"
+          || !kinds_are(limit, {document, colon, scalar}) || limit[0].lexeme != "---") {
         return false;
       }
     }

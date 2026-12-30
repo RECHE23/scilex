@@ -67,8 +67,9 @@ and `scilex.error`.
 - **`import scilex` refuses an extension built from another version** (a stale in-place build) with an `ImportError`
   that says to rebuild it, where it ran with a binary its Python layer did not match; the extension's `version()` gives
   the version it was compiled from.
-- **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line
-  are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the key `--`. The Fortran grammar
+- **The YAML grammar reads runs of dashes as PyYAML does, apart from `-: y` and `---: y`**: `----`, `-----`, `--` and
+  `-- x` at the start of a line are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the
+  key `--` (`-: y` and `---: y` stay an entry and a document marker, keeping every rule on the DFA). The Fortran grammar
   documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/`.
 - **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
   "rule N" with no place in the file.
