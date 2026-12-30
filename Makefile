@@ -54,7 +54,7 @@ SCIFORGE_LINT ?= ../sciforge/lint
 SCIFORGE_TOOLS ?= ../sciforge/tools
 FORMAT_FILES := $(shell find include tests examples fuzz benchmarks cli -name '*.hpp' -o -name '*.cpp')
 
-.PHONY: all build test headers-alone actionlint fuzz-long python-oracle cpp-oracle xml-oracle css-oracle yaml-oracle julia-oracle oracle-venv sanitize coverage coverage-build coverage-html python-stubtest \
+.PHONY: all build test headers-alone actionlint core-check fuzz-long python-oracle cpp-oracle xml-oracle css-oracle yaml-oracle julia-oracle oracle-venv sanitize coverage coverage-build coverage-html python-stubtest \
         lint misra doc doc-no-coverage doc-check format format-check full-local-gate lint-gate stubtest-gate test-gcc release-bump bench-stamp-check \
         python python-test bench bench-lex bench-fuzz cli example doc-xml docs-venv docs-site docs-site-gate sabotage-help check-sabotage fuzz-check tsan exhaustive-lex check-pins fuzz version-check install install-smoke uninstall install-cli uninstall-cli release clean help
 
@@ -187,6 +187,11 @@ headers-alone:
 
 actionlint:
 	actionlint .github/workflows/*.yml
+
+# include/scilex/core/ is SciForge's core/, written by its tools/sync_core.py: a copy changed here, or a source changed
+# there without a sync, fails. It needs the SciForge checkout and no network.
+core-check:
+	python3 $(SCIFORGE_TOOLS)/sync_core.py scilex include --check
 
 lint:
 	@ls tests/*.cpp tests/tsan/*.cpp | xargs -P $(JOBS) -I{} clang-tidy {} -- $(CXXSTD) $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Ifuzz -Iexamples
@@ -611,7 +616,7 @@ clean:
 # The verification tiers and the calendar release every SciForge project shares (the sibling checkout's make/).
 # Optional, so a checkout without the sibling (CI pins its own SciForge) still runs every other target.
 SCIFORGE_MAKE    ?= ../sciforge/make
-QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene headers-alone coverage-gate
+QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene headers-alone core-check coverage-gate
 QUALITY_PUSH     := actionlint doc-no-coverage doc-check docs-site-gate misra test example python-oracle cpp-oracle xml-oracle \
                     css-oracle yaml-oracle julia-oracle fuzz-check exhaustive-lex python-test check-sabotage stubtest-gate \
                     lint-gate test-gcc sanitize tsan

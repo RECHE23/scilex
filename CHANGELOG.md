@@ -74,6 +74,10 @@ fuzz oracle.
   move with it.
 
 ### Development
+- SciForge **v2026.12.1** everywhere it is pinned (CMake's `SCIFORGE_TAG`, every workflow; norm Q10), whose
+  `coverage-gate` also refuses a missed line that rounds to 100.00 %. `make core-check` (commit tier, and CI) holds
+  `include/scilex/core/` to SciForge's `core/` through its `tools/sync_core.py`. The build floor `sciforge-build>=`
+  does not move: the binding headers SciLex uses are unchanged since v2026.10.7.
 - New gates, in the family's tiers (F3, F4): `headers-alone` compiles each shipped header alone under Clang and GCC
   with the family's warnings (commit tier, and CI), `actionlint` checks the workflows (push tier), and `fuzz-long`
   runs `fuzz-long.yml`'s campaign locally — 100 000 random grammars from a fresh, printed seed, then libFuzzer for
