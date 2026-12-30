@@ -461,7 +461,12 @@ version-check:
 	 if [ "$$py" != "$$hpp" ]; then echo "version-check: DRIFT pyproject=$$py vs include/scilex/version.hpp=$$hpp"; exit 1; fi; \
 	 if ! grep -q 'file(READ.*pyproject\.toml' CMakeLists.txt; then echo "version-check: CMakeLists.txt must derive its version from pyproject.toml"; exit 1; fi; \
 	 if grep -qE '^project\([A-Za-z_]+ VERSION [0-9]' CMakeLists.txt; then echo "version-check: CMakeLists.txt has a hardcoded VERSION (must derive from pyproject.toml)"; exit 1; fi; \
-	 echo "version-check: $$py (pyproject = __init__ = version.hpp = CMake-derived)"
+	 doc=$$(sed -nE 's|.*github.com/RECHE23/scilex GIT_TAG v([0-9][0-9.]*[0-9]).*|\1|p' docs/site/getting-started.md); \
+	 if [ "$$py" != "$$doc" ]; then echo "version-check: DRIFT pyproject=$$py vs docs/site/getting-started.md's GIT_TAG v$$doc"; exit 1; fi; \
+	 real=$$(sed -nE 's/^set\(SCILEX_REAL_TAG "(v[0-9][0-9.]*)".*/\1/p' CMakeLists.txt); \
+	 readme=$$(sed -nE 's/.*-DSCILEX_REAL_TAG=(v[0-9][0-9.]*[0-9]).*/\1/p' README.md); \
+	 if [ "$$real" != "$$readme" ]; then echo "version-check: DRIFT CMakeLists.txt's SCILEX_REAL_TAG=$$real vs README.md's $$readme"; exit 1; fi; \
+	 echo "version-check: $$py (pyproject = __init__ = version.hpp = CMake-derived = getting-started's tag; README's REAL tag $$real)"
 
 # The complete local quality gate in one command — the canonical pre-push check
 # and, since CI no longer runs macOS (see .github/workflows/ci.yml), the macOS gate
@@ -564,6 +569,10 @@ release-bump:
 	   -e "s/^#define SCILEX_VERSION_MINOR [0-9]+$$/#define SCILEX_VERSION_MINOR $$min/" \
 	   -e "s/^#define SCILEX_VERSION_PATCH [0-9]+$$/#define SCILEX_VERSION_PATCH $$pat/" include/scilex/version.hpp \
 	   && rm -f include/scilex/version.hpp.bak
+	@sed -i.bak -E "s|(github.com/RECHE23/scilex GIT_TAG )v[0-9][0-9.]*|\1v$(VERSION)|" docs/site/getting-started.md \
+	   && rm -f docs/site/getting-started.md.bak
+	@real=$$(sed -nE 's/^set\(SCILEX_REAL_TAG "(v[0-9][0-9.]*)".*/\1/p' CMakeLists.txt); \
+	 sed -i.bak -E "s/(-DSCILEX_REAL_TAG=)v[0-9][0-9.]*[0-9]/\1$$real/" README.md && rm -f README.md.bak
 
 # Advisory at release (it warns, never blocks): BENCHMARKS.md stamped against the real-regex the floor pins.
 bench-stamp-check:
@@ -582,7 +591,7 @@ QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene coverag
 QUALITY_PUSH     := doc-no-coverage doc-check docs-site-gate misra test example python-oracle cpp-oracle xml-oracle \
                     css-oracle yaml-oracle julia-oracle fuzz-check exhaustive-lex python-test check-sabotage stubtest-gate \
                     lint-gate test-gcc sanitize tsan
-RELEASE_FILES    := pyproject.toml python/scilex/__init__.py include/scilex/version.hpp
+RELEASE_FILES    := pyproject.toml python/scilex/__init__.py include/scilex/version.hpp docs/site/getting-started.md README.md
 # ci.yml's paths-ignore: a HEAD changed in those paths alone is judged by ci.yml's run before it.
 RELEASE_CI_IGNORED := *.md docs/*
 RELEASE_ADVISORY := bench-stamp-check

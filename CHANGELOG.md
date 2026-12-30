@@ -18,7 +18,8 @@ fuzz oracle.
 - **The MATLAB grammar reads `2...` as `2` and a continuation**, where it made `2.`, `.` and `.` of it.
 - **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
 - **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
-  fetched from GitHub.
+  fetched from GitHub. `make release-bump` writes the release's tag into the guide's example, and the README's REAL tag
+  is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both (S-05).
 
 ### Changed
 - **Requires real-regex 2026.12.0** (was 2026.10.18): it reads a group under `{0}` as Python does, where it could write
