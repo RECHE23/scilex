@@ -13,6 +13,10 @@ fuzz oracle.
   Python's `scilex.ERROR` do not change). The name `scilex::error` goes to the class every SciLex exception derives
   from, as in the other libraries of the family (norm Q6), and a constant of that name would hide it: write
   `t.kind == scilex::error_token`.
+- **`find_package(scilex <version>)` accepts the requested year and month only** (`SameMinorVersion`, was
+  `SameMajorVersion`; norm Q11): a month's first release may break code (RELEASING.md), so `find_package(scilex 2026.10)`
+  no longer takes 2026.12, nor does `find_package(scilex 2026)`. Ask for the month you build against. The version file
+  is also `ARCH_INDEPENDENT`: a header-only package serves a 32-bit build from a 64-bit host's install.
 
 ### Fixed
 - **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line

@@ -110,10 +110,14 @@ configure_package_config_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scilexConfig.cmake.in
     ${CMAKE_CURRENT_BINARY_DIR}/scilexConfig.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/scilex)
+# Calendar versions: a breaking change waits for a month's first release (YYYY.M.0, RELEASING.md), so a version is
+# compatible with an earlier one of the same year and month only; SameMinorVersion says exactly that (norm Q11).
+# Header-only: a config written on a 64-bit host serves a 32-bit build as well.
 write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/scilexConfigVersion.cmake
     VERSION ${PROJECT_VERSION}
-    COMPATIBILITY SameMajorVersion)
+    COMPATIBILITY SameMinorVersion
+    ARCH_INDEPENDENT)
 install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/scilexConfig.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/scilexConfigVersion.cmake
