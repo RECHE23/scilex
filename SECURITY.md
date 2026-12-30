@@ -45,7 +45,7 @@ issue from input text. Report through the channel above with the grammar, the in
 and the observed scaling.
 
 Error recovery (`error_policy::token`) never throws per byte; malformed and binary input is emitted as
-`error` tokens, not a crash or a hang. It has the same shape as the scan: a rule that scans far before
+error tokens (the reserved kind `scilex::error_token`), not a crash or a hang. It has the same shape as the scan: a rule that scans far before
 failing pays that scan at every position of an error run.
 
 ### 2. The grammar (a second, narrower boundary)

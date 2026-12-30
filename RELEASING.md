@@ -27,11 +27,13 @@ What the policy above protects, and what it does not yet:
 
 - **Stable — C++.** In namespace `scilex`: `rule` (`kind`, `pattern`, `skip`, `in_mode`, `action`) and
   `mode_action`; `lexer` with `tokenize`, `scan`, `end_of`, `dfa_modes_active` and `pike_rules`; `token`,
-  `position`; `eof_policy`, `error_policy`, `column_unit`, `dfa_policy`; `lex_error`; the indentation pass
-  `layout` (Level A) with `tab_policy` and `layout_error`; the reserved kinds (`end_of_input`, `newline`, `indent`,
-  `dedent`, `error`). Include `<scilex/scilex.hpp>`.
+  `position`; `eof_policy`, `error_policy`, `column_unit`, `dfa_policy`; the exceptions, `error` (the base of
+  them all), `lex_error` and the aliases of `core/error.hpp` (`argument_error`, `state_error`, `run_error`…); the
+  indentation pass `layout` (Level A) with `tab_policy` and `layout_error`; the reserved kinds (`end_of_input`,
+  `newline`, `indent`, `dedent`, `error_token`). Include `<scilex/scilex.hpp>`.
 - **Stable — Python.** `Lexer` (`tokenize`, `scan`), `Token`, `Position`, `Layout`, `tokenize`, `scan`, `layout`,
-  the errors (`LexerError`, `LexError`, `LayoutError`) and the reserved kinds.
+  the errors (`error`, alias `LexerError`, `LexError`, `LayoutError`, each also the built-in type of its kind) and
+  the reserved kinds.
 - **Experimental**, landed within the last weeks and still moving; each may change in a patch release, noted under
   **Changed**:
   - text fed in pieces: `token_stream`, Python `Lexer.stream()` and `TokenStream`;

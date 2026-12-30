@@ -17,7 +17,7 @@ comparability caveats) is at the end and in full in the performance baseline, `B
 - **Modes and layout.** A per-scan mode stack (push/pop/set) does contextual lexing; a mode-aware layout
   pass emits NEWLINE/INDENT/DEDENT for indentation-significant languages, with implicit continuation
   inside insignificant modes.
-- **Error recovery.** A recovery policy emits one `error` token per unlexable run and resumes, so a
+- **Error recovery.** A recovery policy emits one error token (\ref scilex::error_token) per unlexable run and resumes, so a
   whole document tokenizes in one pass.
 - **Bindings.** The same lexer is used from C++ and from Python (an abi3 extension), with a CLI over the
   built-in grammars and a thin `.lex` format.
