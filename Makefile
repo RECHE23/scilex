@@ -194,10 +194,12 @@ core-check:
 	python3 $(SCIFORGE_TOOLS)/sync_core.py scilex include --check
 
 lint:
-	@ls tests/*.cpp tests/tsan/*.cpp | xargs -P $(JOBS) -I{} clang-tidy {} -- $(CXXSTD) $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Ifuzz -Iexamples
+	@ls tests/*.cpp tests/tsan/*.cpp | xargs -P $(JOBS) -I{} $(LINT_TIDY) {} -- $(CXXSTD) $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Ifuzz -Iexamples
 
 # The clang-tidy CI pins, named in SciForge's lint/misra.mk (MISRA_TIDY, MISRA_TIDY_CHECK).
 include $(SCIFORGE_LINT)/misra.mk
+# lint takes the clang-tidy MISRA pins (clang-tidy-18 where it is installed), not whatever `clang-tidy` is first in PATH.
+LINT_TIDY ?= $(MISRA_TIDY)
 misra:
 	mkdir -p $(BUILD)
 	printf '#include <scilex/scilex.hpp>\nint main(){ try { const scilex::lexer l({{0, real::regex("a")}}); return l.tokenize("a").size() == 1 ? 0 : 1; } catch (...) { return 2; } }\n' > $(BUILD)/misra_tu.cpp
@@ -510,8 +512,11 @@ check-pins:
 
 # Fail-fast: cheap/fast first (format, version, pins, doc), expensive last (sanitize, coverage).
 # The steps of the verification tiers (make/quality.mk, below) that take arguments or wrap a tool, as targets of their own.
+# lint's own status counts too: piped into tee it was lost, and a missing clang-tidy ("No such file or directory",
+# no warning: in the log) passed the gate having linted nothing.
 lint-gate:
-	@mkdir -p $(BUILD); $(MAKE) --no-print-directory lint 2>&1 | tee $(BUILD)/lint.log; \
+	@mkdir -p $(BUILD); $(MAKE) --no-print-directory lint > $(BUILD)/lint.log 2>&1; status=$$?; cat $(BUILD)/lint.log; \
+	  [ $$status -eq 0 ] || { echo "lint-gate: FAIL, lint exited $$status (see $(BUILD)/lint.log)"; exit 1; }; \
 	  ! grep -qE 'warning:|error:' $(BUILD)/lint.log || { echo "lint-gate: FAIL (see $(BUILD)/lint.log)"; exit 1; }
 
 stubtest-gate:

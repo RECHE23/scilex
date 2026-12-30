@@ -81,6 +81,8 @@ does, with more caught by `scilex::error` and `scilex.error`.
 
 ### Development
 
+- `lint-gate` fails when `lint` does: piped into `tee`, `lint`'s status was lost, and a host without `clang-tidy` passed
+  the gate having linted nothing. `lint` takes the clang-tidy MISRA pins (`LINT_TIDY`, clang-tidy-18 where installed).
 - SciForge **v2026.12.1** everywhere it is pinned (CMake's `SCIFORGE_TAG`, every workflow; norm Q10), whose
   `coverage-gate` also refuses a missed line that rounds to 100.00 %. `make core-check` (commit tier, and CI) holds
   `include/scilex/core/` to SciForge's `core/` through its `tools/sync_core.py`. The build floor `sciforge-build>=`
