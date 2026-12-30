@@ -7,10 +7,11 @@ fuzz oracle.
 
 ## Unreleased
 
-A month's first release. Of the three changes under **Breaking**, two ask for an edit only where C++ code names the
-error token kind, or a CMake project asks `find_package` for an older month; the third changes what error recovery
-does with a closing token that has nothing to close. Everything else that compiled, ran and caught before still does,
-with more caught by `scilex::error` and `scilex.error`.
+A month's first release. Of the four changes under **Breaking**, three ask for an edit only where C++ code names the
+error token kind, a CMake project asks `find_package` for an older month, or Python code passes token-like objects of
+its own to `Layout.apply` or `Lexer.end_of`; the fourth changes what error recovery does with a closing token that has
+nothing to close. Everything else that compiled, ran and caught before still does, with more caught by `scilex::error`
+and `scilex.error`.
 
 ### Breaking
 
@@ -28,6 +29,11 @@ with more caught by `scilex::error` and `scilex.error`.
   its rule skips; the stack stays at the root and lexing goes on. Code that caught the error to report an unmatched
   closer finds it in the token stream instead, at the same position. The default policy still raises, and a
   zero-length match and a push past `max_mode_depth` still raise under both.
+- **In Python, `Layout.apply` (with `layout` and `Lexer.layout`) and `Lexer.end_of` require `scilex.Token` instances**
+  (`TypeError`, also a `scilex.error`), as their documentation has always asked: an object of another class or a named
+  tuple carrying the token attributes (`kind`, `lexeme`, `offset`, `line`, `column` and `mode`, or `lexeme` and
+  `position`) was read by attribute and is now refused. Build synthetic tokens with `scilex.Token(kind, lexeme,
+  scilex.Position(offset, line, column), mode)`.
 
 ### Changed
 
@@ -35,8 +41,9 @@ with more caught by `scilex::error` and `scilex.error`.
   argument is a `ValueError`, a wrong-typed one a `TypeError`, a kind past an int an `OverflowError`, a stream fed by
   two threads a `RuntimeError`, each of them a `scilex.error` too; `LexError`, `LayoutError` and `GrammarError` are
   also `ValueError`s. A malformed rule (not a sequence, too short, an `in_mode` that is no list), a kind past an int, a
-  grammar that is no `str`, a `Layout.apply` or `end_of` given something other than tokens raised CPython's own
-  `TypeError`, `IndexError`, `OverflowError` or `AttributeError`; they now name the rule or the argument. Only
+  grammar that is no `str`, a `Layout.apply` or `end_of` given an object without token attributes raised CPython's own
+  `TypeError`, `IndexError`, `OverflowError` or `AttributeError`; they now name the rule or the argument (see
+  **Breaking** for custom token-like objects). Only
   `MemoryError`, and `OSError` from reading a grammar file, pass as they are.
 - **Every exception SciLex throws is a `scilex::error`**, the class `core/error.hpp` shares with the family's libraries,
   and still the standard exception of its kind: `catch (const scilex::error&)` takes them all, and a handler of
