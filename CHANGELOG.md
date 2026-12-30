@@ -43,7 +43,7 @@ fuzz oracle.
 
 ### Changed
 - **Below C++20 the headers stop with one message**, `SciLex needs C++20 or later`, where a compiler printed a hundred
-  errors (norm Q12).
+  errors (norm Q12), whichever header is included first.
 - **Builds with setuptools 77 or later** (was 68): the SPDX `license = "MIT"` and `license-files` of `pyproject.toml`
   (PEP 639) are refused by older ones (S-06).
 - **Requires real-regex 2026.12.0** (was 2026.10.18): it reads a group under `{0}` as Python does, where it could write

@@ -9,6 +9,8 @@
 #ifndef SCILEX_TOKEN_HPP
 #define SCILEX_TOKEN_HPP
 
+#include "version.hpp" // first: every header comes through here, and version.hpp refuses a standard before C++20
+
 #include <cstddef>
 #include <limits>
 #include <string_view>
