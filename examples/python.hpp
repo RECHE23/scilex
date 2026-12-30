@@ -178,7 +178,9 @@ namespace scilex::examples::python {
     rules.push_back(rule(ws, "\xEF\xBB\xBF", {"default"}, true, std::nullopt, real::flags::bytes));
     // --- explicit line joining: a `\` that ends a line continues the logical line. From the top level it
     //     enters `joined` (layout-insignificant), whose line break returns to `default`; elsewhere the
-    //     line is already continued and the pair is only skipped. ----------------------------------------
+    //     line is already continued and the pair is only skipped: a `\` alone on a line of a joined statement
+    //     joins once more, as in CPython. Text that ends just after a `\` ends its statement here, where CPython's
+    //     tokenizer raises "unexpected EOF in multi-line statement": a lexer reads what a file holds so far. --------
     rules.push_back(rule(ws, R"re(\\\r?\n)re", {"default"}, true, go(op_t::set, "joined")));
     // One with only blanks before it on its line has no line to continue: what follows begins a logical line, at its own
     // column (CPython takes the blanks before the first `\`, where there are some, for the indentation). At the very
@@ -463,7 +465,9 @@ def stats(values, base=0x1F):
                                       joined_case {"y = 1 + \\\n        2", 0, 1},
                                       joined_case {"x = 1\n\\\ny = 2\n", 0, 2},
                                       joined_case {"x\n\\\n\\\r\ny\n", 0, 2}, joined_case {"x + \\\n\\\n y\n", 0, 1},
-                                      joined_case {"if x:\n    y\n    \\\n    z\n", 1, 3}}) {
+                                      joined_case {"if x:\n    y\n    \\\n    z\n", 1, 3},
+                                      joined_case {"x = 1 + \\\n\\\ny\n", 0, 1},
+                                      joined_case {"if a:\n    x = 1 + \\\n    \\\n    y\n    z\n", 1, 3}}) {
       const std::vector<scilex::token> laid {
         scilex::layout(lex.tokenize(joined.text, scilex::eof_policy::append), lex.mode_significant())};
       int indents                           {0};
