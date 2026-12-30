@@ -75,6 +75,7 @@ from scilex._scilex import (
     stream_start as _stream_start,
     stream_window as _stream_window,
     tokenize as _tokenize,
+    version as _extension_version,
 )
 from scilex._errors import (  # scilex.errors and built-ins (Q6)
     OverflowError as _OverflowError,
@@ -93,6 +94,10 @@ __all__ = [
 ]
 
 __version__ = "2026.10.12"
+
+if _extension_version() != __version__:  # pragma: no cover - a stale in-place build
+    raise ImportError(f"scilex: the extension was built as {_extension_version()}, the package is {__version__}: "
+                      "rebuild it (make python)")
 
 #: Reserved kind of SciLex's synthetic end-of-input token
 #: (``std::numeric_limits<int>::min()``); user kinds must avoid it.

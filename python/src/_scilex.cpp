@@ -1515,6 +1515,13 @@ PyObject* scilex_real_version(PyObject* /*self*/, PyObject* /*unused*/)
     return PyUnicode_FromString(REAL_VERSION_STRING);
 }
 
+// version() -> the SciLex version this extension was compiled from (scilex/version.hpp): the package refuses an
+// extension of another version at import, a stale in-place build.
+PyObject* scilex_version(PyObject* /*self*/, PyObject* /*unused*/)
+{
+    return PyUnicode_FromString(SCILEX_VERSION_STRING);
+}
+
 } // namespace
 
 // The per-binding capsule caster (the documented pattern): extracts the owned lexer from
@@ -1574,6 +1581,10 @@ SCIFORGE_MODULE(_scilex, "scilex.error", m)
                         "column_unit(handle) -> str\n"
                         "The unit each token's column is counted in: 'bytes', 'codepoints', or 'utf16'.\n"
                         "Positions do not carry the unit; the lexer declares it here.");
+    m.raw("version", scilex_version, METH_NOARGS,
+          "version() -> str\n"
+          "--\n\n"
+          "The SciLex version this extension was compiled from (scilex/version.hpp).");
     m.raw("real_version", scilex_real_version, METH_NOARGS,
           "real_version() -> str\n"
           "The REAL version this compiled extension was built against (real/version.hpp), so a stale\n"

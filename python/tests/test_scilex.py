@@ -127,6 +127,10 @@ class PackagingTests(unittest.TestCase):
         # Every header the umbrella reaches is there, the subdirectories' too (core/error.hpp).
         self.assertTrue(os.path.isfile(os.path.join(include, "scilex", "core", "error.hpp")))
 
+    def test_the_extension_is_the_package_version(self):
+        # The import refuses an extension of another version (a stale in-place build); this one passed.
+        self.assertEqual(scilex._extension_version(), scilex.__version__)
+
     def test_get_config(self):
         config = scilex.get_config()
         self.assertEqual(config["cxx_standard"], "c++20")
