@@ -736,6 +736,20 @@ class LayoutAwarenessTests(unittest.TestCase):
         self.assertEqual([(t.kind, t.lexeme) for t in lexer.tokenize("a\x00b\x00")], [(0, "a\x00b"), (1, "\x00")])
         self.assertEqual(lexer.rules[0][1], "a\x00b")
 
+    def test_a_nul_in_an_action_target_is_part_of_the_mode_name(self):
+        rules = [
+            (0, r"\s+", True, ["default", "in\x00a", "in\x00b"]),
+            (1, r"\(", False, [], ("push", "in\x00a")),
+            (2, r"[a-z]+", False, ["in\x00a"], ("set", "in\x00b")),
+            (3, r"\)", False, ["in\x00b"], ("pop",)),
+        ]
+        lexer = scilex.Lexer(rules, insignificant_modes=["in\x00a", "in\x00b"])
+        tokens = lexer.tokenize("(\n  ab\n)", eof=True)
+        self.assertEqual([(t.kind, t.mode) for t in tokens[:-1]],
+                         [(1, "default"), (2, "in\x00a"), (3, "in\x00b")])
+        laid = lexer.layout(tokens)
+        self.assertNotIn(scilex.INDENT, [t.kind for t in laid])
+
     def test_a_bare_str_of_modes_is_refused(self):  # S-09: it would read as its letters
         rules = [(0, "a"), (1, "b", False, ["flow"])]
         refused = {
@@ -765,6 +779,14 @@ class BindingErrorMessageTests(unittest.TestCase):
         with self.assertRaises(self._scilex.error) as caught:
             self._scilex.compile([(0, "a", False, [], ("pop", "extra"))])
         self.assertIn("'pop' action takes no extra argument", str(caught.exception))
+
+    def test_action_with_nul_in_target_or_operation(self):  # parse_action reads s#, not s
+        handle = self._scilex.compile([(0, "a", False, [], ("push", "m\x00a")),
+                                       (1, "b", False, ["m\x00a"], ("pop",))])
+        self.assertEqual([t.mode for t in self._scilex.tokenize(handle, "ab", False)], ["default", "m\x00a"])
+        with self.assertRaises(self._scilex.error) as caught:
+            self._scilex.compile([(0, "a", False, [], ("push\x00", "m"))])
+        self.assertIn("unknown action", str(caught.exception))
 
     def test_in_mode_error_names_the_field(self):  # parse_in_mode param name
         with self.assertRaises(self._scilex.error) as caught:

@@ -597,16 +597,18 @@ int parse_action(PyObject* obj, std::optional<scilex::mode_action>* out)
     if (obj == nullptr || obj == Py_None) {
         return 0;
     }
-    const char* op_text = nullptr;
-    const char* target  = nullptr;
-    if (PyTuple_Check(obj) == 0 || PyArg_ParseTuple(obj, "s|s", &op_text, &target) == 0) {
+    const char* op_text    = nullptr;
+    Py_ssize_t  op_len     = 0;
+    const char* target     = nullptr;
+    Py_ssize_t  target_len = 0;
+    if (PyTuple_Check(obj) == 0 || PyArg_ParseTuple(obj, "s#|s#", &op_text, &op_len, &target, &target_len) == 0) {
         PyErr_Clear();
         PyErr_SetString(sciforge_module_error(),
                         R"(action must be None or a tuple ("push", mode) / ("set", mode) / ("pop",))");
         return -1;
     }
     scilex::mode_action action;
-    const std::string   operation {op_text};
+    const std::string   operation {op_text, static_cast<std::size_t>(op_len)};
     if (operation == "push" || operation == "set") {
         if (target == nullptr) {
             PyErr_Format(sciforge_module_error(), "'%s' action needs a target mode", op_text);
@@ -614,7 +616,7 @@ int parse_action(PyObject* obj, std::optional<scilex::mode_action>* out)
         }
         action.operation = operation == "push" ? scilex::mode_action::op::push
                                                : scilex::mode_action::op::set;
-        action.target = target;
+        action.target = std::string {target, static_cast<std::size_t>(target_len)};
     }
     else if (operation == "pop") {
         if (target != nullptr) {
@@ -624,7 +626,13 @@ int parse_action(PyObject* obj, std::optional<scilex::mode_action>* out)
         action.operation = scilex::mode_action::op::pop;
     }
     else {
-        PyErr_Format(sciforge_module_error(), "unknown action '%s' (expected push, pop or set)", op_text);
+        if (operation.find('\0') == std::string::npos) {
+            PyErr_Format(sciforge_module_error(), "unknown action '%s' (expected push, pop or set)", op_text);
+        }
+        else {
+            PyErr_Format(sciforge_module_error(), "unknown action %R (expected push, pop or set)",
+                         PyTuple_GetItem(obj, 0));
+        }
         return -1;
     }
     *out = action;
@@ -1464,10 +1472,13 @@ PyObject* scilex_layout(PyObject* /*self*/, PyObject* args)
             Py_ssize_t  offset = 0;
             Py_ssize_t  line   = 0;
             Py_ssize_t  column = 0;
-            const char* mode   = nullptr; // optional 6th field (the mode name)
-            const int   parsed = PyArg_ParseTuple(item, "is#nnn|s", &kind, &lexeme, &length,
-                                                   &offset, &line, &column, &mode);
-            const std::string mode_name {parsed != 0 && mode != nullptr ? mode : "default"};
+            const char* mode     = nullptr; // optional 6th field (the mode name)
+            Py_ssize_t  mode_len = 0;
+            const int   parsed   = PyArg_ParseTuple(item, "is#nnn|s#", &kind, &lexeme, &length,
+                                                     &offset, &line, &column, &mode, &mode_len);
+            const std::string mode_name {parsed != 0 && mode != nullptr
+                                         ? std::string {mode, static_cast<std::size_t>(mode_len)}
+                                         : std::string {"default"}};
             if (parsed != 0) {
                 lexemes.emplace_back(lexeme != nullptr ? lexeme : "", static_cast<std::size_t>(length));
             }

@@ -75,7 +75,8 @@ and `scilex.error`.
   "rule N" with no place in the file.
 - **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"
   named the position of the mode it replaced.
-- **Python takes a pattern that holds a NUL**, as C++ does: the binding refused it with "embedded null character".
+- **Python takes a pattern or a mode name that holds a NUL**, as C++ does: the binding refused a pattern with
+  "embedded null character", and an action's target mode with "action must be None or a tuple".
 - **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
   read-only properties, as they are, where the stubs let a type checker accept an assignment that fails.
 - **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
