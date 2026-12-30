@@ -1,5 +1,5 @@
 // Error recovery (scilex::error_policy::token): a maximal run of bytes that no rule in the active
-// mode can begin is emitted as one reserved `scilex::error` token (its lexeme the exact bytes) rather
+// mode can begin is emitted as one reserved `scilex::error_token` token (its lexeme the exact bytes) rather
 // than thrown; a pushed mode still open at end of input yields one zero-width error token at the EOF;
 // and the fatal cases (a pop at the root, a zero-length match) still throw under either policy. The
 // default policy (raise) is unchanged — the rest of the suite pins that.
@@ -38,7 +38,7 @@ namespace {
     EXPECT_EQ(toks.size(), 3U);
     EXPECT_EQ(toks[0].kind, WORD);
     EXPECT_EQ(toks[0].lexeme, "ab"sv);
-    EXPECT_EQ(toks[1].kind, scilex::error); // one error token for the whole "@#" run
+    EXPECT_EQ(toks[1].kind, scilex::error_token); // one error token for the whole "@#" run
     EXPECT_EQ(toks[1].lexeme, "@#"sv);
     EXPECT_EQ(toks[1].start.offset, 3U);
     EXPECT_EQ(toks[2].kind, WORD);
@@ -50,7 +50,7 @@ namespace {
     const std::string in {"ab\x01\x02\x7f""cd"}; // control bytes between two words
     const auto        toks = word_lexer(scilex::error_policy::token).tokenize(in);
     EXPECT_EQ(toks.size(), 3U);
-    EXPECT_EQ(toks[1].kind, scilex::error);
+    EXPECT_EQ(toks[1].kind, scilex::error_token);
     EXPECT_EQ(toks[1].lexeme, std::string_view(in).substr(2, 3)); // exactly the 3 control bytes
   }
 
@@ -59,7 +59,7 @@ namespace {
     const std::string in(6, '\xff');
     const auto        toks = word_lexer(scilex::error_policy::token).tokenize(in);
     EXPECT_EQ(toks.size(), 1U);
-    EXPECT_EQ(toks[0].kind, scilex::error);
+    EXPECT_EQ(toks[0].kind, scilex::error_token);
     EXPECT_EQ(toks[0].lexeme.size(), 6U); // the whole invalid run is one error token
   }
 
@@ -69,7 +69,7 @@ namespace {
     const auto        toks = word_lexer(scilex::error_policy::token).tokenize(in);
     EXPECT_EQ(toks.size(), 3U);
     EXPECT_EQ(toks[0].lexeme, "x"sv);
-    EXPECT_EQ(toks[1].kind, scilex::error);
+    EXPECT_EQ(toks[1].kind, scilex::error_token);
     EXPECT_EQ(toks[1].lexeme.size(), 2U); // the NUL + \x01
     EXPECT_EQ(toks[2].lexeme, "y"sv);
   }
@@ -79,7 +79,7 @@ namespace {
     // A newline is whitespace (a match), so the error run stops before it; the next word is on line 2.
     const auto toks = word_lexer(scilex::error_policy::token).tokenize("@@\nok");
     EXPECT_EQ(toks.size(), 2U);
-    EXPECT_EQ(toks[0].kind, scilex::error);
+    EXPECT_EQ(toks[0].kind, scilex::error_token);
     EXPECT_EQ(toks[0].lexeme, "@@"sv);
     EXPECT_EQ(toks[1].lexeme, "ok"sv);
     EXPECT_EQ(toks[1].start.line, 2U);
@@ -95,7 +95,7 @@ namespace {
       {.kind = WORD, .pattern = real::regex("[a-d]+")}};
     const std::string_view                              in   {"a!\n  c\n!b"};
     const std::vector<std::pair<int, std::string_view>> want {
-      {WORD, "a"}, {scilex::error, "!\n"}, {WORD, "c"}, {scilex::error, "\n!"}, {WORD, "b"}};
+      {WORD, "a"}, {scilex::error_token, "!\n"}, {WORD, "c"}, {scilex::error_token, "\n!"}, {WORD, "b"}};
     for (const scilex::dfa_policy dfa : {scilex::dfa_policy::requested, scilex::dfa_policy::automatic}) {
       const scilex::lexer                           lex {rules, {}, {}, scilex::error_policy::token, scilex::column_unit::bytes, dfa};
       std::vector<std::pair<int, std::string_view>> got;
@@ -174,7 +174,7 @@ namespace {
     scilex::lexer lex {std::move(rules), {}, {}, scilex::error_policy::token};
     const auto    toks = lex.tokenize("xfoyfoo");
     EXPECT_EQ(toks.size(), 2U);
-    EXPECT_EQ(toks[0].kind, scilex::error);
+    EXPECT_EQ(toks[0].kind, scilex::error_token);
     EXPECT_EQ(toks[0].lexeme, "xfoy"sv); // the lone 'f' at offset 1 did not stop the run
     EXPECT_EQ(toks[1].kind, 1);
     EXPECT_EQ(toks[1].lexeme, "foo"sv);
@@ -228,7 +228,7 @@ namespace {
     const auto toks = string_lexer(scilex::error_policy::token).tokenize("\"a1b\"c");
     // " (push) · a · 1 (error) · b · " (pop) · c
     EXPECT_EQ(toks.size(), 6U);
-    EXPECT_EQ(toks[2].kind, scilex::error);
+    EXPECT_EQ(toks[2].kind, scilex::error_token);
     EXPECT_EQ(toks[2].lexeme, "1"sv);
     EXPECT_EQ(toks[5].kind, WORD); // back in the default mode
     EXPECT_EQ(toks[5].lexeme, "c"sv);
@@ -241,7 +241,7 @@ namespace {
     const std::string in {"\"ab"};
     const auto        toks = string_lexer(scilex::error_policy::token).tokenize(in);
     EXPECT_EQ(toks.size(), 3U);                 // " · ab · <zero-width error>
-    EXPECT_EQ(toks[2].kind, scilex::error);
+    EXPECT_EQ(toks[2].kind, scilex::error_token);
     EXPECT_EQ(toks[2].lexeme.size(), 0U);
     EXPECT_EQ(toks[2].start.offset, in.size()); // positioned at the EOF
   }
@@ -261,7 +261,7 @@ namespace {
     const auto    toks = lex.tokenize("(a@b)");
     // ( · a · @ (error, still in grp) · b · )
     EXPECT_EQ(toks.size(), 5U);
-    EXPECT_EQ(toks[2].kind, scilex::error);
+    EXPECT_EQ(toks[2].kind, scilex::error_token);
     EXPECT_EQ(toks[2].lexeme, "@"sv);
     EXPECT_EQ(toks[3].kind, 3);      // 'b' still lexed in the group mode
     EXPECT_EQ(toks[4].kind, 2);      // the ')' pops

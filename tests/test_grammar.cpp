@@ -43,7 +43,7 @@ namespace {
     EXPECT_EQ(g.name(2), "NUM"sv);
     EXPECT_EQ(g.name(3), "?"sv);
     EXPECT_EQ(g.name(-1), "?"sv);
-    EXPECT_EQ(g.name(scilex::error), "?"sv);
+    EXPECT_EQ(g.name(scilex::error_token), "?"sv);
   }
 
   TEST(grammar_options_set_modes_and_transitions)

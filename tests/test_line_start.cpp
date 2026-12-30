@@ -127,6 +127,6 @@ TEST(an_error_run_ends_where_a_rule_of_the_line_start_matches)
   // No rule lexes `@` or a line break: the run from `@` crosses the line break and stops at the heading, which
   // only the start of the line lets begin.
   const scilex::lexer lex {{placed(plain(heading, R"(#[a-z]*)"), true), plain(word, R"([a-z]+)")}, {}, {}, scilex::error_policy::token};
-  EXPECT(pairs(lex.tokenize("x@#\n#b")) == (expected {{word, "x"}, {scilex::error, "@#\n"}, {heading, "#b"}}));
+  EXPECT(pairs(lex.tokenize("x@#\n#b")) == (expected {{word, "x"}, {scilex::error_token, "@#\n"}, {heading, "#b"}}));
   EXPECT(every_scan_agrees(lex, "x@#\n#b@\n"));
 }

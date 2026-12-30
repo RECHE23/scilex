@@ -168,7 +168,7 @@ namespace scilex {
 
     /*!
      * \brief The name of \p kind, or `"?"` for a kind no rule of this grammar has (a reserved kind such
-     *        as \ref error).
+     *        as \ref error_token).
      * \param[in] kind A token kind.
      * \return Its name.
      */

@@ -81,10 +81,10 @@ Under \ref scilex::error_policy::raise (the default), each raises a positioned \
 the historical behaviour, unchanged. Under \ref scilex::error_policy::token, the lexer **recovers**:
 
 - **#1** becomes recovery: the maximal run of bytes that no rule in the current mode can begin is
-  emitted as **one** token of the reserved kind \ref scilex::error (its `lexeme` the exact offending
+  emitted as **one** token of the reserved kind \ref scilex::error_token (its `lexeme` the exact offending
   bytes), and lexing resumes — no exception, no mode transition (the run stays in its mode). The run
   ends at the first later position where a rule matches with positive length.
-- **#3** yields one **zero-width** \ref scilex::error token at the end position, then unwinds to the
+- **#3** yields one **zero-width** \ref scilex::error_token token at the end position, then unwinds to the
   root; any tokens already emitted stay.
 - **#2** and **#4** stay **fatal** (they still raise) — recovery cannot make progress at them.
 
@@ -101,7 +101,7 @@ plain positional pass.
 
 SciLex reserves five kinds at the low end of the `int` range; user kinds must avoid them:
 \ref scilex::end_of_input (`INT_MIN`), \ref scilex::newline, \ref scilex::indent, \ref scilex::dedent
-(`INT_MIN+1..+3`), and \ref scilex::error (`INT_MIN+4`). They are mutually distinct by construction.
+(`INT_MIN+1..+3`), and \ref scilex::error_token (`INT_MIN+4`). They are mutually distinct by construction.
 
 \section spec_linearity Complexity
 

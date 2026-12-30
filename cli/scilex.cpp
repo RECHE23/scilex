@@ -125,7 +125,7 @@ namespace {
   {
     switch (kind) {
       case scilex::end_of_input: return "EOF";
-      case scilex::error:        return "ERROR";
+      case scilex::error_token:        return "ERROR";
       case scilex::newline:      return "NEWLINE";
       case scilex::indent:       return "INDENT";
       case scilex::dedent:       return "DEDENT";

@@ -58,7 +58,7 @@ another \ref scilex::column_unit (code points, UTF-16 units) — tracked as the 
 advances over the consumed bytes (a `\n` bumps the line and resets the column). A
 position matched by **no** rule throws a \ref scilex::lex_error carrying that byte's
 position, so an error points at the exact spot; under \ref scilex::error_policy::token the
-lexer emits one \ref scilex::error token over the run of such bytes instead, and goes on.
+lexer emits one \ref scilex::error_token token over the run of such bytes instead, and goes on.
 
 \note Tokens are **non-owning**: each \ref scilex::token's `lexeme` is a
 `std::string_view` into the source. Besides the token vector, a scan allocates only its own

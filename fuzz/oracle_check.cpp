@@ -340,7 +340,7 @@ namespace {
                                for (std::size_t k {1 + draw(rng, 2)}; k > 0; --k) {
                                  const std::size_t pick {draw(rng, count + 2)};
                                  kinds.push_back(pick < count ? static_cast<int>(pick)
-                                                 : pick == count ? scilex::end_of_input : scilex::error);
+                                                 : pick == count ? scilex::end_of_input : scilex::error_token);
                                }
                                return kinds;
                              }};
@@ -384,7 +384,7 @@ namespace {
         default: break;
       }
       for (const int kind : rule.after.empty() ? rule.not_after : rule.after) {
-        predicate += ' ' + (kind == scilex::end_of_input ? std::string {"start"} : kind == scilex::error ? std::string {"error"} : std::to_string(kind));
+        predicate += ' ' + (kind == scilex::end_of_input ? std::string {"start"} : kind == scilex::error_token ? std::string {"error"} : std::to_string(kind));
       }
       switch (draw(rng, 6)) {
         case 0:  rule.at_line_start = true; predicate += " line_start"; break;

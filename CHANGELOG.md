@@ -7,6 +7,13 @@ fuzz oracle.
 
 ## Unreleased
 
+### Breaking
+
+- **The reserved token kind `scilex::error` is now `scilex::error_token`** (C++ only; its value, `INT_MIN + 4`, and
+  Python's `scilex.ERROR` do not change). The name `scilex::error` goes to the class every SciLex exception derives
+  from, as in the other libraries of the family (norm Q6), and a constant of that name would hide it: write
+  `t.kind == scilex::error_token`.
+
 ### Fixed
 - **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line
   are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the key `--`. The Fortran grammar

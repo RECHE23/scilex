@@ -344,7 +344,7 @@ TEST(stream_recovers_an_unterminated_mode_as_tokenize_does)
   const std::string              text  {"<root>text <open attr"};
   const std::vector<std::string> whole {describe_all(lex.tokenize(text))};
   EXPECT(!whole.empty());
-  EXPECT(whole.back().rfind(std::to_string(scilex::error) + "||", 0) == 0); // zero-width, at the end
+  EXPECT(whole.back().rfind(std::to_string(scilex::error_token) + "||", 0) == 0); // zero-width, at the end
   for (std::size_t cut {0}; cut <= text.size(); ++cut) {
     EXPECT(streamed(lex, text, {cut}) == whole);
   }

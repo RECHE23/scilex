@@ -107,13 +107,13 @@ namespace {
           {STR_CLOSE, "\""sv}, {IDENT, "d"sv}});               // same byte '"' lexes by mode
   }
 
-  // §spec_failures — under error_policy::token, an unmatched run is ONE scilex::error token; the lexer
+  // §spec_failures — under error_policy::token, an unmatched run is ONE scilex::error_token token; the lexer
   // and the recovery oracle agree, including the exact bytes and position.
   TEST(spec_error_recovery_run)
   {
     const std::vector<scilex::rule> g    {rule(IDENT, "[a-z]+"), rule(WS, R"(\s+)", true)};
     const auto                      lex = lexer_facts(g, "ab @# cd", scilex::error_policy::token);
-    const std::vector<kind_lexeme>  want {{IDENT, "ab"sv}, {scilex::error, "@#"sv}, {IDENT, "cd"sv}};
+    const std::vector<kind_lexeme>  want {{IDENT, "ab"sv}, {scilex::error_token, "@#"sv}, {IDENT, "cd"sv}};
     EXPECT_EQ(lex == want, true);
     // the independent recovery oracle produces the same sequence.
     std::vector<kind_lexeme> ora;
@@ -142,7 +142,7 @@ namespace {
   // §spec_reserved — the five reserved kinds are mutually distinct (a static guard on the contract).
   TEST(spec_reserved_kinds_distinct)
   {
-    const int reserved[] {scilex::end_of_input, scilex::error, scilex::newline,
+    const int reserved[] {scilex::end_of_input, scilex::error_token, scilex::newline,
                           scilex::indent, scilex::dedent};
     for (std::size_t i {0}; i < std::size(reserved); ++i) {
       for (std::size_t j {i + 1}; j < std::size(reserved); ++j) {

@@ -342,7 +342,7 @@ namespace scilex::fuzz {
 
   //! \brief Tokenizes \p source by the SciLex spec **with error recovery** (\ref
   //!        scilex::error_policy::token), brute-force and independent of the lexer. Encodes the full
-  //!        policy: a no-match run (#1) becomes one \ref scilex::error token holding the exact
+  //!        policy: a no-match run (#1) becomes one \ref scilex::error_token token holding the exact
   //!        offending bytes, recovered at the smallest later position where an active rule matches
   //!        (>0), staying in the current mode (no transition); a zero-length win (#4) and a pop at the
   //!        root (#2) stay fatal (thrown); input ending inside a pushed mode (#3) yields one zero-width
@@ -416,10 +416,10 @@ namespace scilex::fuzz {
                && !reference_matches_here(local, mode_name, source, cursor.offset, previous)) {
           step(cursor);
         }
-        emit(scilex::token {scilex::error, source.substr(err_start.offset, cursor.offset - err_start.offset),
+        emit(scilex::token {scilex::error_token, source.substr(err_start.offset, cursor.offset - err_start.offset),
                             err_start, stack.back().mode_id},
              mode_name);
-        previous = scilex::error;
+        previous = scilex::error_token;
         continue; // stay in the mode, no transition
       }
       const scilex::position start {cursor};
@@ -439,7 +439,7 @@ namespace scilex::fuzz {
     }
     if (stack.size() > 1) {
       // #3 recovery: one zero-width error at the EOF, then unwind to the root.
-      emit(scilex::token {scilex::error, source.substr(cursor.offset, 0), cursor, stack.back().mode_id},
+      emit(scilex::token {scilex::error_token, source.substr(cursor.offset, 0), cursor, stack.back().mode_id},
            modes.names[stack.back().mode_id]);
       stack.resize(1);
     }

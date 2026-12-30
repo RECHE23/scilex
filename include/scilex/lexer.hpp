@@ -139,7 +139,7 @@ namespace scilex {
    * ## The previous token {#rule_previous_token}
    *
    * \ref after and \ref not_after make a rule depend on the token emitted before it, in any mode (a skip
-   * rule emits none; an error run counts, as \ref scilex::error): with `after`, the rule is active only
+   * rule emits none; an error run counts, as \ref scilex::error_token): with `after`, the rule is active only
    * right after a token of one of those kinds; with `not_after`, everywhere else. Before the first token
    * the previous kind is \ref scilex::end_of_input. A rule has at most one of the two. This is how a `/`
    * after an operand is a division and anywhere else opens a regular expression literal, without a mode
@@ -591,7 +591,7 @@ namespace scilex {
   enum class error_policy
   {
     raise, //!< Throw a \ref lex_error at the first unmatched byte (the default).
-    //! Recover: emit the maximal unmatched byte run as one \ref scilex::error token and resume. The
+    //! Recover: emit the maximal unmatched byte run as one \ref scilex::error_token token and resume. The
     //! cost of an error run is the grammar's no-match cost: a first-byte pre-filter skips positions no
     //! rule can begin (usually O(1) per byte), so an unanchored, greedy rule that scans far before
     //! failing is what makes recovery expensive on a long run — prefer a definite leading byte.
@@ -653,7 +653,7 @@ namespace scilex {
      *            \ref dfa_modes_active. The token stream is identical either way: the
      *            decision is exact, not sampled.
      * \param[in] errors What to do at a byte no rule can lex: \ref error_policy::raise (the default —
-     *            throw) or \ref error_policy::token (recover, emitting an \ref scilex::error token). The
+     *            throw) or \ref error_policy::token (recover, emitting an \ref scilex::error_token token). The
      *            recovery path never throws per byte; the token stream under \c raise is unchanged.
      * \param[in] columns The unit each token's \c position::column is counted in:
      *            \ref column_unit::bytes (the default, unchanged), \ref column_unit::codepoints, or
@@ -661,7 +661,7 @@ namespace scilex {
      *            \ref columns().
      * \param[in] dfa Which modes are tried for DFA acceleration (\ref dfa_policy); the default
      *            tries all of them.
-     * \throws std::invalid_argument If a rule's kind is reserved (\ref end_of_input to \ref scilex::error),
+     * \throws std::invalid_argument If a rule's kind is reserved (\ref end_of_input to \ref scilex::error_token),
      *         a transition rule is malformed (empty pattern or target), or \p insignificant_modes /
      *         \p dfa_modes names an unknown mode.
      */
@@ -1052,9 +1052,9 @@ namespace scilex {
           if (cursor.offset == source.size() && !gate.at_end()) {
             return run_waits(gate, cursor, err_start); // the run may go on into text still to come
           }
-          out      = token {scilex::error, source.substr(err_start.offset, cursor.offset - err_start.offset),
+          out      = token {scilex::error_token, source.substr(err_start.offset, cursor.offset - err_start.offset),
                             err_start, mode};
-          previous = scilex::error;
+          previous = scilex::error_token;
           return scan_status::token;
         }
         if (m.len == 0) {
@@ -1105,7 +1105,7 @@ namespace scilex {
         // Recovery (error_policy::token): a mode was still pushed at end of input. Emit one zero-width
         // error token positioned at the EOF (the partial tokens already emitted stay), then unwind to
         // the root so the next call reports a clean end of input.
-        out = token {scilex::error, source.substr(cursor.offset, 0), cursor, stack.back().mode_id}; // the last token
+        out = token {scilex::error_token, source.substr(cursor.offset, 0), cursor, stack.back().mode_id}; // the last token
         stack.resize(1);
         return scan_status::token;
       }
@@ -1195,9 +1195,9 @@ namespace scilex {
     void validate_kinds() const
     {
       for (std::size_t idx {0}; idx < rules_.size(); ++idx) {
-        if (rules_[idx].kind <= scilex::error) {
+        if (rules_[idx].kind <= scilex::error_token) {
           throw std::invalid_argument("rule " + std::to_string(idx) + ": kind " + std::to_string(rules_[idx].kind)
-                                      + " is reserved (scilex::end_of_input to scilex::error)");
+                                      + " is reserved (scilex::end_of_input to scilex::error_token)");
         }
         if (rules_[idx].skip && takes_part(rules_[idx])) {
           throw std::invalid_argument("rule " + std::to_string(idx)

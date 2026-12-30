@@ -101,7 +101,7 @@ namespace {
     scilex::lexer     lex_cp {make_lexer(scilex::column_unit::codepoints, scilex::error_policy::token)};
     const auto        cp = lex_cp.tokenize(in);
     EXPECT_EQ(cp.size(), 3U);
-    EXPECT_EQ(cp[1].kind, scilex::error);
+    EXPECT_EQ(cp[1].kind, scilex::error_token);
     EXPECT_EQ(cp[2].lexeme, "bc"sv);
     EXPECT_EQ(cp[2].start.column, 4U); // a=1, then two malformed bytes 2,3, bc at 4
     // utf16 counts the same malformed bytes one-each, so the column matches.

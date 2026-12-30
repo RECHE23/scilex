@@ -125,7 +125,7 @@ TEST(an_error_run_is_the_previous_token)
   std::vector<scilex::rule> rules {javascript_like()};
   const scilex::lexer       lex   {rules, {}, {}, scilex::error_policy::token};
   // `@` lexes as nothing: an error run, which is not an operand, so the `/` after it opens a regex.
-  EXPECT(pairs(lex.tokenize("a@/b/")) == (expected {{ident, "a"}, {scilex::error, "@"}, {regex, "/b/"}}));
+  EXPECT(pairs(lex.tokenize("a@/b/")) == (expected {{ident, "a"}, {scilex::error_token, "@"}, {regex, "/b/"}}));
   EXPECT(every_scan_agrees(lex, "a@/b/ c / d"));
 }
 
