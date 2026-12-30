@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: RECHE23/real-regex
+          ref: v2026.12.0
           path: real-regex
       # The coverage build that `make doc` runs needs the SciForge test harness
       # (<sciforge/test/framework.hpp>), resolved as the ../sciforge sibling —

@@ -45,6 +45,8 @@ fuzz oracle.
   move with it.
 
 ### Development
+- The docs and release workflows check REAL out at its tag, v2026.12.0, where they took its default branch, and
+  `tools/check_real_pins.py` (in `make check-pins` and CI) holds every checkout of REAL to CMake's `SCILEX_REAL_TAG` (S-15).
 - The benchmarks re-stamped on 2026-10-25 against real-regex 2026.10.19 (`BENCHMARKS.md`): with the lexer and
   grammars unchanged, the engine's rows moved −1.1 to +125 % on Pike (`sql` 10.62 → 23.20 MB/s, `python` 9.78 →
   18.58, `json` and `css` level), an anchored match 512 bytes or more ahead running on REAL's lazy DFA since
