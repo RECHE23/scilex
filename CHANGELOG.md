@@ -22,6 +22,8 @@ fuzz oracle.
   is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both (S-05).
 
 ### Changed
+- **Builds with setuptools 77 or later** (was 68): the SPDX `license = "MIT"` and `license-files` of `pyproject.toml`
+  (PEP 639) are refused by older ones (S-06).
 - **Requires real-regex 2026.12.0** (was 2026.10.18): it reads a group under `{0}` as Python does, where it could write
   past its captures. Since 2026.10.19 an anchored match of a pattern with a lookaround no longer leases the search
   DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
