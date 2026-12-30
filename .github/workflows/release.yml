@@ -8,6 +8,10 @@ on:
     tags: ["v*"]
   workflow_dispatch: {}
 
+# Read-only by default (norm Q15); a job that needs more asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   # Build the wheels (cibuildwheel abi3 across 4 OS) + sdist via SciForge's reusable
   # build-only spine (it also guards tag == pyproject version), uploading them as

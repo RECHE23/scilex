@@ -11,10 +11,9 @@ on:
     branches: [main, master]
   workflow_dispatch: {}
 
+# Read-only by default (norm Q15); the job that deploys asks for Pages and the OIDC token itself.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deployment at a time; supersede an in-flight run with the latest.
 concurrency:
@@ -25,6 +24,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read   # configure-pages reads the site's settings
     steps:
       - uses: actions/checkout@v6
         with:
@@ -59,6 +61,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

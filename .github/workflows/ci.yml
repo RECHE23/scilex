@@ -17,6 +17,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read-only by default (norm Q15); a job that needs more asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   # Lint (format + MISRA) via SciForge's reusable spine: pins clang-tidy-18 and runs
   # this repo's make format-check / misra against the shared lint/ config. SciLex's
