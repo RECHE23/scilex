@@ -311,8 +311,8 @@ namespace scilex {
       }
       stack.pop_back();
     }
-    else { // set: replace the active mode in place (depth unchanged)
-      stack.back().mode_id = r.action->target_id;
+    else { // set: replace the active mode in place (depth unchanged); the new mode is entered here
+      stack.back() = frame {.mode_id = r.action->target_id, .entry_pos = start};
     }
   }
 

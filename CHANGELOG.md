@@ -8,6 +8,8 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"
+  named the position of the mode it replaced (S-12).
 - **Python takes a pattern that holds a NUL**, as C++ does: the binding refused it with "embedded null character" (S-11).
 - **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
   read-only properties, as they are, where the stubs let a type checker accept an assignment that fails (S-10).

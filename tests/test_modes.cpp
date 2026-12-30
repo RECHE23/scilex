@@ -241,6 +241,26 @@ TEST(error_unterminated_mode_points_at_the_opening)
   }
 }
 
+TEST(error_unterminated_mode_after_a_set_points_at_the_set)
+{
+  // "a" pushes s, "b" sets t in its place: t was entered at "b", and the reports say so (S-12).
+  std::vector<scilex::rule> rules;
+  rules.push_back(with_action(mode_rule(1, "a", {}), push_to("s")));
+  rules.push_back(with_action(mode_rule(2, "b", {"s"}), set_to("t")));
+  rules.push_back(mode_rule(3, "c", {"t"}));
+  rules.push_back(mode_rule(0, R"(\s+)", {"default", "s", "t"}, /*skip=*/ true));
+  const scilex::lexer lexer(std::move(rules));
+  for (const std::string_view text : {"a\nb\nc"sv, "a\nb\nc d"sv}) {
+    try {
+      (void)lexer.tokenize(text);
+      EXPECT(false); // unreachable
+    }
+    catch (const scilex::lex_error& error) {
+      EXPECT(std::string {error.what()}.find("mode 't' (entered at 2:1)") != std::string::npos);
+    }
+  }
+}
+
 TEST(apply_transition_is_a_pure_stack_operation)
 {
   std::vector<scilex::frame> stack {scilex::frame {.mode_id = 0, .entry_pos = pos(0, 1, 1)}};
@@ -261,6 +281,7 @@ TEST(apply_transition_is_a_pure_stack_operation)
   scilex::apply_transition(with_action(mode_rule(0, "x", {}), to_id(set_to("b"), 2)), pos(7, 1, 8), stack);
   EXPECT_EQ(stack.size(), 2U);                  // set keeps the depth
   EXPECT_EQ(stack.back().mode_id, 2U);
+  EXPECT_EQ(stack.back().entry_pos.offset, 7U); // and the new mode is entered where the set was (S-12)
 
   scilex::apply_transition(with_action(mode_rule(0, "x", {}), pop_mode()), pos(9, 1, 10), stack);
   EXPECT_EQ(stack.size(), 1U);
