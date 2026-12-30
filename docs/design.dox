@@ -48,8 +48,10 @@ tracking, and an optional layout pass on top.
 \ref scilex::lexer::tokenize and the lazy \ref scilex::lexer::scan share a single
 routine. At the cursor, every rule is matched **anchored** at the current position;
 the rule with the **longest** match is kept, and a strict `>` comparison keeps the
-*earlier* rule on a tie — so rule order is priority order. Empty matches are ignored
-(a rule that matches nothing cannot consume input, so it can never stall the scan).
+*earlier* rule on a tie — so rule order is priority order. A zero-length match loses to
+any positive-length one, and if nothing longer matches there it throws a
+\ref scilex::lex_error under either error policy (advancing by zero would spin;
+\ref spec_failures).
 A rule flagged `skip` (whitespace, comments) consumes its bytes but emits no token.
 
 Every emitted \ref scilex::token carries its \ref scilex::position — a 0-based byte
@@ -154,14 +156,14 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
 
 - **Per-rule scan, pruned by a first-byte dispatch.** A naive scan tries every rule at
   every position (\f$\Theta(n_\text{rules}\times \text{input})\f$). The lexer instead
-  builds, once at construction, a 256-bucket index: a rule whose pattern begins with one
-  fixed literal joins that byte's bucket, and at each position only the current byte's
-  bucket plus the *general* rules — those with no fixed leading byte (classes, escapes,
-  anchors, alternations, an optional lead, or any compile flag) — are tried. This keeps
+  builds, once at construction, a 256-bucket index from REAL's exact first-byte set: a
+  rule with one fixed first byte joins that byte's bucket, any other rule with a bounded
+  first-byte set (led by a character class, an alternation, a case-insensitive literal,
+  a shorthand) joins every bucket that set admits, and only a rule without one (a nullable
+  pattern, or one whose first byte is unbounded) goes into the *general* list. At each
+  position only the current byte's bucket plus the general rules are tried. This keeps
   tokenization essentially rule-count-independent (≈5× faster on a realistic 46-rule lexer;
-  see BENCHMARKS.md, *Rule-count scaling*), with behaviour unchanged (the general fallback is conservative, so
-  a rule is never wrongly skipped). Bucketing *class*-led rules too is a possible further
-  step, not yet warranted by data.
+  see BENCHMARKS.md, *Rule-count scaling*), with behaviour unchanged (a rule is never wrongly skipped).
 - **Modes (contextual lexing).** A rule may carry `in_mode` (the modes it is active
   in) and an `action` (push/pop/set), so the lexer runs maximal munch + the exact
   first-byte dispatch *per mode* — f-strings, XML content/tag, YAML block/flow. The

@@ -667,7 +667,7 @@ class YamlModeTests(unittest.TestCase):
         self.assertEqual(toks[0].lexeme, "'it''s'")
 
     def test_dash_munch_approximation(self):
-        # REAL has no lookahead: '- x' is a sequence dash + item, '-5' is a scalar
+        # REAL's DFA takes no lookahead: '- x' is a sequence dash + item, '-5' is a scalar
         # (munch beats the dash), '-' alone is a dash. The documented approximation.
         self.assertEqual([t.kind for t in yaml_lexer().tokenize("- x")], [_Y_DASH, _Y_SCALAR])
         self.assertEqual([t.kind for t in yaml_lexer().tokenize("-5")], [_Y_SCALAR])

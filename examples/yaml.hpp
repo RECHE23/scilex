@@ -42,12 +42,13 @@
  *   - block indentation via layout(), with the lexer's entry and value roles: the compact `- key:` nests at its
  *     key, and a value on the line below its key opens no block, as PyYAML's indentation stack takes them.
  *
- * REAL notes (reusable): lookahead `(?=…)` is not supported by REAL, so the block
- * dash cannot be written `-(?=\s|$)`. Instead `-` is a 1-char rule listed before
- * the scalar, and the plain scalar may start with `-`: `-5` wins as a scalar by
- * maximal munch while a bare `-` (sequence marker) stays a dash — the documented
- * approximation. Likewise `:` is one token; telling a mapping `:` from a `:` in a
- * scalar (a URL, a time) is left to the parser (out of this sample).
+ * REAL notes (reusable): REAL supports lookahead `(?=…)`, as the Fortran grammar uses,
+ * but its DFA does not, so `-(?=\s|$)` would run on the general engine instead of the
+ * mode's DFA. Instead `-` is a 1-char rule listed before the scalar, and the plain
+ * scalar may start with `-`: `-5` wins as a scalar by maximal munch while a bare `-`
+ * (sequence marker) stays a dash — the documented approximation. Likewise `:` is one
+ * token; telling a mapping `:` from a `:` in a scalar (a URL, a time) is left to the
+ * parser (out of this sample).
  */
 #ifndef SCILEX_EXAMPLE_YAML_HPP
 #define SCILEX_EXAMPLE_YAML_HPP
