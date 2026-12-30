@@ -73,6 +73,11 @@ A lexer with no such role lays out positionally. The free function takes them as
 `extend=` and `continue=` ({doc}`grammar-format`); in C++, `scilex::rule::indent`, `extend` and
 `continuation`.
 
+What this covers, measured: over 1 107 real files, the YAML grammar's tokens are PyYAML's scanner's, and
+its INDENTs are where PyYAML starts a block collection. Insignificant modes cover multi-line flow
+collections and implicit continuation inside brackets. The bundled grammars demonstrate the features; each
+`examples/<lang>.hpp` header documents its own scope.
+
 ## Tabs
 
 By default a tab counts as one column (`tabs="columns"`). `tabs="python"` measures indentation as

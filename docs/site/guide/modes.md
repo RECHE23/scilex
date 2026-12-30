@@ -41,6 +41,9 @@ open.in_mode = {"default", "interp"};
 open.action  = scilex::mode_action {.operation = op::push, .target = "fstr"};
 ```
 
+In Python a rule's action is `None`, `("push", mode)`, `("set", mode)` or `("pop",)`. A plain
+`(kind, pattern, skip)` rule needs neither the modes nor the action, so a grammar without modes is unaffected.
+
 ## The token before
 
 Some decisions depend only on the token before, not on a region of text: in JavaScript a `/` after an

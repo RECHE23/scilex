@@ -64,12 +64,16 @@ version.
 
 ## The command line
 
-`make cli` builds `build/bin/scilex`. It lexes with a built-in grammar or with yours:
+`make cli` builds `build/bin/scilex`, and `make install-cli` puts it on your `PATH` (`PREFIX=` or
+`BINDIR=` choose where). It lexes with one of its thirteen built-in grammars or with yours:
 
 ```console
 $ scilex --list                       # the built-in example grammars
+$ scilex --version                    # SciLex's version and the REAL it was built with
 $ scilex --example json file.json     # lex a file with one
-$ echo 'x = 41 + 1' | scilex my.lex   # or with a .lex grammar of your own
+$ scilex --example python --layout    # or its bundled sample, with INDENT and DEDENT
+$ echo 'x = 41 + 1' | scilex my.lex   # or with a .lex grammar of your own (stdin when no file is given)
+# columns: bytes
 IDENT	x	1:1
 OP	=	1:3
 NUMBER	41	1:5
@@ -77,6 +81,9 @@ OP	+	1:8
 NUMBER	1	1:10
 ```
 
+The output opens with a line `# columns: <unit>`, then one token per line — the kind, a tab, the lexeme,
+a tab, then `line:col` — the lexeme escaped (`\\`, `\t`, `\n`, `\r`, `\xHH`) so that a line is a token.
 `--layout` adds the indentation tokens, `--errors=token` recovers from unlexable bytes instead of
-stopping, and `--columns=codepoints` or `--columns=utf16` counts columns in those units. The grammar
-format is described in {doc}`guide/grammar-format`.
+stopping, and `--columns=codepoints` or `--columns=utf16` counts columns in those units. A malformed
+grammar is reported at its line and column (`my.lex:3:6: invalid regex: …`), never with a crash. The
+grammar format is described in {doc}`guide/grammar-format`; `examples/sample.lex` is a worked file.

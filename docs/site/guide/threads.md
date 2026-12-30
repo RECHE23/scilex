@@ -9,9 +9,10 @@ thread's tokens must equal the single-threaded ones.
 
 An iterator from `scan` and a stream from `stream()` are cursors: drive each from one thread.
 
-In Python, `tokenize` releases the GIL around the scan of inputs of 4 KiB and more, so threads lexing
-large inputs run in parallel; `scan` holds the GIL for each one-token step, and a stream's `feed` for
-each chunk.
+In Python, `tokenize` and a stream's `feed` and `finish` release the GIL around inputs of 4 KiB and
+more, so threads lexing large inputs run in parallel; `scan` holds the GIL for each one-token step. A
+second thread that calls `feed` or `finish` on a stream already being fed gets a `RuntimeError` instead
+of racing on its buffer.
 
 The rules left on the per-rule path call `real::regex`. Up to REAL 2026.9.7 its lazy-DFA caches were
 shared by all threads behind one lock per regex, so threads scanning with such a rule queued on it.

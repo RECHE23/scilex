@@ -22,8 +22,26 @@ by the same rule. The tokens are identical either way.
 [2]
 ```
 
+A DFA takes each rule's *longest* match, while the per-rule path takes the match the rule's own priority
+order prefers, and which rules keep the two equal is not visible in the syntax: `as|assert` stops at `as` on
+"assert" and so stays on the per-rule path, while the lazy `x*?y` agrees on every input and joins the DFA.
+The constructor decides this for every rule with `real::dfa_faithful`, exactly and not by sampling, so the
+token stream is byte for byte the same either way, and so is `layout`.
+
 `dfa="requested"` (C++ `dfa_policy::requested`) limits the DFA to the modes named in `dfa_modes`; an
-empty list keeps everything on the per-rule path.
+empty list keeps everything on the per-rule path:
+
+```cpp
+scilex::lexer lexer(std::move(rules));   // dfa_policy::automatic: every mode is tried
+lexer.dfa_modes_active();                // the modes actually accelerated
+scilex::lexer pike(std::move(other_rules), {}, {}, scilex::error_policy::raise,
+                   scilex::column_unit::bytes, scilex::dfa_policy::requested);  // no mode named: no DFA
+```
+
+The DFAs are built once, in the constructor, and that is their cost: under BENCHMARKS.md's stamp
+(2026-10-25, arm64, `-O2`), 0.06–9.1 ms for an example grammar of one mode and about 21 ms for the Python
+grammar's thirteen modes — a vigilance point only on very short inputs. A caller that builds many
+short-lived lexers can pass `dfa="requested"`.
 
 ## Complexity
 
@@ -41,10 +59,11 @@ up to one bit per source byte for each DFA state such a stretch passed, at most 
 
 ## Measured
 
-On the example grammars, the default lexer runs at 80–151 MB/s against 8–45 MB/s on the per-rule path
-alone — 3.2× to 17× on arm64 and 4.5× to 25× on x86-64, where the per-rule path reads lower. Through
-the Python binding SciLex is 2.1–2.2× faster than a `re`-based tokenizer on the benign case measured,
-and ahead of Pygments and tree-sitter on the cross-tool corpora. The tables, their stamps and their
+The nine example grammars that run wholly on their DFAs lex at 80–150 MB/s, against 3.6–43 MB/s on the
+per-rule path alone: 3.2× to 37.4× on arm64, and 4.5× to 25× on x86-64, where the per-rule path reads lower.
+The four that keep a rule on the per-rule path gain 1.4× to 4.1×. Through the Python binding SciLex is 2.1×
+faster than a `re`-based tokenizer on the benign case measured, and ahead of Pygments and tree-sitter on the
+cross-tool corpora; flex, a code generator, remains about 6× faster than the binding. The tables, their stamps and their
 method are in
 [BENCHMARKS.md](https://github.com/RECHE23/scilex/blob/main/BENCHMARKS.md).
 
@@ -52,6 +71,15 @@ method are in
 
 - Pin `(?a)` (or `real::flags::ascii`) where identifiers are ASCII by specification: an ASCII `\w` stays
   on the DFA, a Unicode `\w` does not.
+
+  This is the grammar author's choice. Written `\w+` (or `[^\W\d]\w*`) with the default flags, an identifier
+  rule reads Unicode identifiers — `café`, `変数` — as Python 3 does; but a Unicode `\w` expands into more
+  UTF-8 byte transitions than a DFA is built from, and `\b` is an assertion no DFA represents, so such a rule
+  stays on the per-rule path beside its mode's DFA (`pike_rules(mode)` names it). The narrower Unicode `\d`
+  and `\s` stay on the DFA. The `python-unicode` example (`scilex --example python-unicode`), identical to
+  `python` but for that one rule, runs at 71.4 MB/s against 18.4 MB/s on the per-rule path alone (3.9×; the
+  same stamp, 256 KiB); Julia's Unicode identifiers cost its DFA more (1.4×). With `(?a)` the two tokenize
+  ASCII input identically: they differ only on non-ASCII input, and on whether the mode can be a DFA.
 - Prefer a greedy delimiter written so that its `match()` is its longest match — `"(?:[^"\\]|\\.)*"`
   rather than `".*?"` — which keeps the rule on the DFA.
 - Give recovery-heavy rules a definite leading byte, so error runs are skipped a byte test at a time.

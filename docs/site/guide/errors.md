@@ -29,6 +29,13 @@ no rule matches in mode 'default' (entered at 1:1); at line 1, column 5: abc ‹
 `scilex.LayoutError` and `scilex.GrammarError` are the other two subclasses: indentation that cannot be
 laid out, and a malformed `.lex` grammar.
 
+Whatever SciLex raises is a `scilex.error` and also the built-in type of its kind: `except scilex.error`
+takes it all, and `except ValueError` still takes a refused argument and the three errors above; a
+wrong-typed argument is a `TypeError` too. Only `MemoryError`, and `OSError` from reading a grammar file,
+pass as they are. In C++, every exception is a `scilex::error` and the standard exception of its kind:
+`catch (const scilex::error&)` takes them all, `catch (const std::invalid_argument&)` still takes a refused
+argument, and `lex_error`, `layout_error` and `grammar_error` are `std::runtime_error`s.
+
 ## Recovery
 
 `errors="token"` (C++: `scilex::error_policy::token`) turns each maximal run of bytes no rule can begin
