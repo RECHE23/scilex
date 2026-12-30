@@ -127,6 +127,9 @@ if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     return()
 endif()
 
+# compile_commands.json in the build tree, for clangd (.clangd) and clang-tidy.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 enable_testing()
 
 # The test harness (framework.hpp) is owned by SciForge — the ecosystem's shared

@@ -1,0 +1,13 @@
+# Text files with LF endings in the repository, whatever the platform's checkout. A lexer test that needs CR LF writes
+# it as an escape (\r\n) in its source, never as raw bytes.
+* text=auto eol=lf
+
+*.png  binary
+*.svg  text
+*.json text
+
+# Kept out of archives made by `git archive`: development-only paths. The sdist follows MANIFEST.in, not this.
+.github/       export-ignore
+.clang-tidy    export-ignore
+.clangd        export-ignore
+.gitattributes export-ignore

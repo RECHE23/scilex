@@ -74,6 +74,9 @@ fuzz oracle.
   move with it.
 
 ### Development
+- `CONTRIBUTING.md` (the siblings, the oracles, the tiers, what a change to the lexer, the binding or a grammar
+  brings with it), `CITATION.cff`, `.gitattributes` (LF everywhere, development paths out of `git archive`) and
+  `.clangd`, whose compile commands CMake now writes in `build/` (family form F1).
 - `pyproject.toml` links the release notes and carries the classifier `Typing :: Typed` (the package ships its
   stubs and `py.typed`).
 - CI's `commits` job runs `tools/check_commits.sh`: every commit is the maintainer's alone, no AI tool or agent

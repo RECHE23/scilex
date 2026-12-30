@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use SciLex, please cite it using this metadata."
+title: "SciLex — a contextual lexer on REAL"
+abstract: "A header-only C++20 contextual lexer built on the REAL regular-expression engine: ordered rules matched by maximal munch, modes for contextual lexing, an exact DFA fast path, indentation layout, positioned errors and error recovery, linear-time and ReDoS-safe matching, with an abi3 Python binding and a command-line lexer."
+authors:
+  - given-names: René
+    family-names: Chenard
+    email: rene.chenard.1@ulaval.ca
+repository-code: "https://github.com/RECHE23/scilex"
+url: "https://reche23.github.io/scilex/"
+license: MIT
