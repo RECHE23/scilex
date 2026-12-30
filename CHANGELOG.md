@@ -8,6 +8,8 @@ fuzz oracle.
 ## Unreleased
 
 ### Fixed
+- **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
+  read-only properties, as they are, where the stubs let a type checker accept an assignment that fails (S-10).
 - **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
   `layout(tokens, "paren")` took the modes `p`, `a`, `r`, `e`, `n`, and `Lexer`'s `insignificant_modes=` and
   `dfa_modes=` failed on an "unknown mode 'f'" (S-09).
