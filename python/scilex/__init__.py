@@ -76,6 +76,13 @@ from scilex._scilex import (
     stream_window as _stream_window,
     tokenize as _tokenize,
 )
+from scilex._errors import (  # scilex.errors and built-ins (Q6)
+    OverflowError as _OverflowError,
+    TypeError as _TypeError,
+    ValueError as _ValueError,
+)
+
+_INT_MIN, _INT_MAX = -(2 ** 31), 2 ** 31 - 1  # a token kind is a C++ int
 # real_version() returns the REAL version this compiled extension was built against
 # (from real/version.hpp) -- compare it to the pinned real-regex version to detect a stale build.
 
@@ -110,20 +117,20 @@ ERROR = -2147483644
 LexerError = error
 
 
-class LexError(error):
+class LexError(_ValueError):
     """Input no rule can lex: a byte no rule matches, a zero-length winning match, a pop at the root
     mode or a push past the mode stack's bound, or input ending inside a pushed mode. Carries
     ``.position`` (and ``.context`` where the source is known). Raised by a stream's ``feed`` or
     ``finish``, it also carries ``.tokens``: the tokens that call decided before the error, so the
     tokens of every call before it and these are all the tokens before the error, wherever the text
-    was cut. A subclass of :class:`error`."""
+    was cut. A subclass of :class:`error` and of ``ValueError``."""
 
 
-class GrammarError(error):
+class GrammarError(_ValueError):
     """A malformed ``.lex`` grammar (:func:`parse_grammar`, :func:`load_grammar`). Carries ``.line``
     (1-based; 0 for a grammar-wide error such as no rules), ``.column`` (1-based byte column in the
     line; 0 when the cause has none) and ``.cause`` (the message without its location). A subclass of
-    :class:`error`."""
+    :class:`error` and of ``ValueError``."""
 
 
 class Grammar:
@@ -169,6 +176,9 @@ def parse_grammar(text, origin="<string>"):
     Raises:
         GrammarError: On a malformed line, an invalid pattern (at its column), or no rules.
     """
+    for name, value in (("text", text), ("origin", origin)):
+        if not isinstance(value, str):
+            raise _TypeError(f"{name} must be str, got {type(value).__name__}")
     rules, names, insignificant_modes = _parse_grammar(text, origin)
     return Grammar(rules, names, insignificant_modes)
 
@@ -183,10 +193,10 @@ def load_grammar(path):
         return parse_grammar(handle.read(), str(path))
 
 
-class LayoutError(error):
+class LayoutError(_ValueError):
     """Indentation :meth:`Layout.apply` cannot lay out: a dedent to no open level, or (with
     ``tabs="python"``) tabs and spaces mixed so that a level is ambiguous. Carries ``.position``.
-    A subclass of :class:`error`."""
+    A subclass of :class:`error` and of ``ValueError``."""
 
 
 # Token and Position are C-native heap types exported by the extension (imported above): built once,
@@ -257,7 +267,7 @@ def _attach_position(exc, source=None, base=0):
 def _mode_list(modes, field):
     """`modes`, an iterable of mode names, as a list; a bare str is refused, which would read as its letters."""
     if isinstance(modes, str):
-        raise TypeError(f"{field} must be an iterable of mode names, not a bare str (write [{modes!r}])")
+        raise _TypeError(f"{field} must be an iterable of mode names, not a bare str (write [{modes!r}])")
     return list(modes)
 
 
@@ -268,7 +278,7 @@ def _normalize_kinds(kinds, index, field):
     try:
         return [operator.index(kind) for kind in kinds]
     except TypeError:
-        raise TypeError(f"rule {index}: {field} must be a sequence of int kinds") from None
+        raise _TypeError(f"rule {index}: {field} must be a sequence of int kinds") from None
 
 
 _INDENT_ROLES = (None, "entry", "key", "value", "reset")
@@ -279,7 +289,7 @@ def _normalize_choice(value, index, field, choices):
     """A rule's Level B `indent` or `extend` field, checked against its `choices` (None: none)."""
     if value not in choices:
         expected = ", ".join(repr(choice) for choice in choices[1:])
-        raise ValueError(f"rule {index}: {field} must be None or one of {expected}, not {value!r}")
+        raise _ValueError(f"rule {index}: {field} must be None or one of {expected}, not {value!r}")
     return value
 
 
@@ -288,17 +298,17 @@ def _normalize_action(action, index):
     if action is None:
         return None
     if not isinstance(action, (tuple, list)) or not action:
-        raise TypeError(
+        raise _TypeError(
             f"rule {index}: action must be None or a tuple "
             "(\"push\", mode) / (\"set\", mode) / (\"pop\",)")
     op = action[0]
     if op in ("push", "set"):
         if len(action) != 2 or not isinstance(action[1], str):
-            raise TypeError(f"rule {index}: {op!r} action needs a target mode: ({op!r}, mode)")
+            raise _TypeError(f"rule {index}: {op!r} action needs a target mode: ({op!r}, mode)")
         return (op, action[1])
     if op == "pop":
         return ("pop",)
-    raise ValueError(f"rule {index}: unknown action {op!r} (expected 'push', 'pop' or 'set')")
+    raise _ValueError(f"rule {index}: unknown action {op!r} (expected 'push', 'pop' or 'set')")
 
 
 class Lexer:
@@ -367,31 +377,45 @@ class Lexer:
     def __init__(self, rules, insignificant_modes=(), dfa_modes=(), errors="raise", columns="bytes",
                  dfa="auto"):
         if dfa not in ("auto", "requested"):
-            raise ValueError(f"dfa must be 'auto' or 'requested', not {dfa!r}")
+            raise _ValueError(f"dfa must be 'auto' or 'requested', not {dfa!r}")
         if errors not in ("raise", "token"):
-            raise ValueError(f"errors must be 'raise' or 'token', not {errors!r}")
+            raise _ValueError(f"errors must be 'raise' or 'token', not {errors!r}")
         if columns not in ("bytes", "codepoints", "utf16"):
-            raise ValueError(f"columns must be 'bytes', 'codepoints', or 'utf16', not {columns!r}")
+            raise _ValueError(f"columns must be 'bytes', 'codepoints', or 'utf16', not {columns!r}")
         normalized = []
-        for entry in rules:
+        try:
+            entries = list(rules)
+        except TypeError:
+            raise _TypeError(f"rules must be an iterable of rule tuples, got {type(rules).__name__}") from None
+        for entry in entries:
+            if isinstance(entry, (str, bytes)) or not hasattr(entry, "__getitem__") or len(entry) < 2:
+                raise _TypeError(f"rule {len(normalized)}: expected a tuple (kind, pattern[, skip, ...]), "
+                                 f"got {entry!r:.60}")
             kind, pattern = entry[0], entry[1]
             try:
                 kind = operator.index(kind)
             except TypeError:
-                raise TypeError(
+                raise _TypeError(
                     f"rule {len(normalized)}: kind must be an int, got {type(kind).__name__}") from None
+            if not _INT_MIN <= kind <= _INT_MAX:
+                raise _OverflowError(f"rule {len(normalized)}: kind {kind} does not fit an int")
             skip = bool(entry[2]) if len(entry) > 2 else False
             if not isinstance(pattern, str):
-                raise TypeError(
+                raise _TypeError(
                     f"rule {len(normalized)}: pattern must be str, got {type(pattern).__name__}")
             in_mode = entry[3] if len(entry) > 3 and entry[3] is not None else ()
             if isinstance(in_mode, str):
-                raise TypeError(
+                raise _TypeError(
                     f"rule {len(normalized)}: in_mode must be a list of mode names, not a bare str")
+            try:
+                in_mode = list(in_mode)
+            except TypeError:
+                raise _TypeError(f"rule {len(normalized)}: in_mode must be a list of mode names, "
+                                 f"got {type(in_mode).__name__}") from None
             modes = []
             for mode in in_mode:
                 if not isinstance(mode, str):
-                    raise TypeError(
+                    raise _TypeError(
                         f"rule {len(normalized)}: in_mode entries must be str, "
                         f"got {type(mode).__name__}")
                 modes.append(mode)
@@ -399,18 +423,18 @@ class Lexer:
             after = _normalize_kinds(entry[5] if len(entry) > 5 else None, len(normalized), "after")
             not_after = _normalize_kinds(entry[6] if len(entry) > 6 else None, len(normalized), "not_after")
             if after and not_after:
-                raise ValueError(f"rule {len(normalized)}: a rule has after or not_after, not both")
+                raise _ValueError(f"rule {len(normalized)}: a rule has after or not_after, not both")
             indent = _normalize_choice(entry[7] if len(entry) > 7 else None, len(normalized), "indent",
                                        _INDENT_ROLES)
             extend = _normalize_choice(entry[8] if len(entry) > 8 else None, len(normalized), "extend",
                                        _EXTENSIONS)
             continuation = entry[9] if len(entry) > 9 else None
             if continuation is not None and not isinstance(continuation, str):
-                raise TypeError(f"rule {len(normalized)}: continuation must be None or a pattern str, "
+                raise _TypeError(f"rule {len(normalized)}: continuation must be None or a pattern str, "
                                 f"got {type(continuation).__name__}")
             line_start = entry[10] if len(entry) > 10 else None
             if line_start is not None and not isinstance(line_start, bool):
-                raise TypeError(f"rule {len(normalized)}: line_start must be None, True or False, "
+                raise _TypeError(f"rule {len(normalized)}: line_start must be None, True or False, "
                                 f"got {type(line_start).__name__}")
             if line_start is not None:
                 normalized.append((kind, pattern, skip, modes, action, after, not_after, indent, extend,
@@ -439,7 +463,7 @@ class Lexer:
         self._insignificant = []
         for mode in _mode_list(insignificant_modes, "insignificant_modes"):
             if mode not in known:
-                raise ValueError(f"insignificant_modes: unknown mode {mode!r}")
+                raise _ValueError(f"insignificant_modes: unknown mode {mode!r}")
             self._insignificant.append(mode)
         self._handle = _compile(normalized, self._dfa_modes, errors, columns, dfa, self._insignificant)
 
@@ -500,6 +524,8 @@ class Lexer:
         Raises:
             ValueError: If ``token``'s lexeme is not the text of ``source`` at its offset.
         """
+        if not isinstance(token, Token):
+            raise _TypeError(f"token must be a Token, got {type(token).__name__}")
         pos = token.position
         return Position(*_end_of(self._handle, source, token.lexeme, pos.offset, pos.line, pos.column))
 
@@ -758,9 +784,15 @@ class Layout:
                 or a token whose offset lies beyond ``source``.
         """
         fields = []
+        try:
+            tokens = iter(tokens)
+        except TypeError:
+            raise _TypeError(f"tokens must be an iterable of Token, got {type(tokens).__name__}") from None
         for t in tokens:
+            if not isinstance(t, Token):
+                raise _TypeError(f"tokens must be an iterable of Token, one is {type(t).__name__}")
             if not isinstance(t.lexeme, str):
-                raise TypeError("layout operates on str tokens; got a bytes lexeme — "
+                raise _TypeError("layout operates on str tokens; got a bytes lexeme — "
                                 "tokenize a str source before applying layout")
             fields.append((t.kind, t.lexeme, t.offset, t.line, t.column, t.mode))
         try:

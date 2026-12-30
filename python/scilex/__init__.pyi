@@ -3,6 +3,8 @@ import os
 from collections.abc import Iterable, Iterator
 from typing import Final, Literal, final
 
+from scilex._errors import ValueError as _ValueError
+
 __all__ = [
     "Lexer", "TokenStream", "Token", "Position", "Layout", "tokenize", "scan", "layout", "error",
     "LexerError", "LexError", "LayoutError", "GrammarError", "Grammar", "parse_grammar", "load_grammar", "END_OF_INPUT", "NEWLINE", "INDENT", "DEDENT", "ERROR", "get_include", "get_config",
@@ -31,11 +33,11 @@ class error(Exception):
 
 LexerError = error
 
-class LexError(error):
+class LexError(_ValueError):
     # The tokens decided before the error, when a stream's feed or finish raised it (absent from tokenize's).
     tokens: list[Token]
-class LayoutError(error): ...
-class GrammarError(error):
+class LayoutError(_ValueError): ...
+class GrammarError(_ValueError):
     line: int
     column: int
     cause: str

@@ -57,6 +57,69 @@ class ErrorTests(unittest.TestCase):
             scilex.Lexer([(1, r"[", False)])
 
 
+class LibraryErrorTests(unittest.TestCase):
+    """Norm Q6: whatever SciLex raises is a scilex.error and the built-in type of its kind (MemoryError aside)."""
+
+    def assertBoth(self, builtin, call, *args, **kwargs):
+        with self.assertRaises(scilex.error) as caught:
+            call(*args, **kwargs)
+        self.assertIsInstance(caught.exception, builtin)
+        return caught.exception
+
+    def test_what_the_package_raises(self):
+        self.assertBoth(TypeError, scilex.Lexer, [("x", r"a", False)])           # a kind that is no int
+        self.assertBoth(ValueError, scilex.Lexer, [(1, r"a", False)], dfa="eager")
+        self.assertBoth(TypeError, scilex.Lexer, [(1, r"a", False)], insignificant_modes="m")
+        self.assertBoth(ValueError, scilex.Lexer, [(1, r"a", False)], insignificant_modes=["nowhere"])
+        self.assertBoth(OverflowError, scilex.Lexer, [(2 ** 40, r"a", False)])  # CPython's own, before
+        scilex.Lexer([(2 ** 31 - 1, r"a", False)])                                # the largest int is a kind
+        # Arguments of the wrong shape: CPython's TypeError, IndexError or AttributeError, before.
+        self.assertBoth(TypeError, scilex.Lexer, 5)
+        self.assertBoth(TypeError, scilex.Lexer, [5])
+        self.assertBoth(TypeError, scilex.Lexer, ["ab"])
+        self.assertBoth(TypeError, scilex.Lexer, [(1,)])
+        self.assertBoth(TypeError, scilex.Lexer, [(1, r"a", False, 5)])         # in_mode
+        self.assertBoth(TypeError, scilex.parse_grammar, 5)
+        self.assertBoth(TypeError, scilex.Layout().apply, 5)
+        self.assertBoth(TypeError, scilex.Layout().apply, [5])
+        self.assertBoth(TypeError, sample_lexer().end_of, "1", 5)
+
+    def test_what_the_lexer_raises(self):
+        # The C++ library's refusals: a reserved kind is a std::invalid_argument there, a ValueError here.
+        self.assertBoth(ValueError, scilex.Lexer, [(scilex.END_OF_INPUT, r"a", False)])
+        lexer = sample_lexer()
+        self.assertBoth(ValueError, lexer.tokenize, "1 + @")                     # a LexError
+        self.assertIsInstance(self.assertBoth(ValueError, lexer.tokenize, "@"), scilex.LexError)
+        self.assertBoth(TypeError, lexer.tokenize, 12)
+
+    def test_what_the_layout_and_the_grammar_raise(self):
+        lines = scilex.Lexer([(1, r"[a-z]+", False), (0, r"\s+", True)])
+        error = self.assertBoth(ValueError, scilex.Layout().apply, lines.tokenize("a\n    b\n  c", eof=True))
+        self.assertIsInstance(error, scilex.LayoutError)
+        self.assertIsInstance(self.assertBoth(ValueError, scilex.parse_grammar, ""), scilex.GrammarError)
+
+    def test_what_a_stream_raises(self):
+        stream = sample_lexer().stream()
+        stream.feed("1 + ")
+        self.assertBoth(TypeError, stream.feed, b"2")                            # bytes after str
+
+    def test_the_classes_pickle(self):
+        import pickle
+
+        from scilex import _errors
+        for name in _errors.__all__:
+            cls = getattr(_errors, name)
+            copy = pickle.loads(pickle.dumps(cls("refused")))
+            self.assertIs(type(copy), cls)
+            self.assertEqual(str(copy), "refused")
+
+    def test_star_import_keeps_the_builtins(self):
+        names = {}
+        exec("from scilex import *", names)
+        for name in ("ValueError", "TypeError", "OverflowError", "RuntimeError"):
+            self.assertNotIn(name, names)
+
+
 class PackagingTests(unittest.TestCase):
     def test_get_include_locates_headers(self):
         include = scilex.get_include()

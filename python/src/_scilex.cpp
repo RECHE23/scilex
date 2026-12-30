@@ -53,9 +53,54 @@ namespace {
 
 namespace sb = sciforge::binding;
 
-// Bridge the in-flight C++ exception to a Python error via the shared substrate:
-// bad_alloc -> MemoryError, other std::exception -> scilex.error, else internal error.
-PyObject* set_cpp_error() { return sb::set_cpp_error(sciforge_module_error()); }
+// The class of scilex._errors named `name`: a scilex.error and the built-in `builtin` (norm Q6). The built-in itself when
+// that module cannot be read (the extension imported alone). Holds a reference for the full expression that names it:
+// PyErr_SetString(library_type {"ValueError", PyExc_ValueError}, message).
+class library_type
+{
+public:
+    library_type(const char* name, PyObject* builtin)
+    {
+        PyErr_Clear(); // a pending error is about to be replaced; the import must not run under it
+        PyObject* errors = PyImport_ImportModule("scilex._errors"); // already imported: a dictionary lookup
+        type_            = errors != nullptr ? PyObject_GetAttrString(errors, name) : nullptr;
+        Py_XDECREF(errors);
+        if (type_ == nullptr || PyObject_IsSubclass(type_, builtin) != 1
+            || PyObject_IsSubclass(type_, sciforge_module_error()) != 1) {
+            PyErr_Clear();
+            Py_XDECREF(type_);
+            Py_INCREF(builtin);
+            type_ = builtin;
+        }
+    }
+    library_type(const library_type&)            = delete;
+    library_type& operator=(const library_type&) = delete;
+    ~library_type() { Py_DECREF(type_); }
+    operator PyObject*() const { return type_; } // NOLINT(google-explicit-constructor): it stands for the type
+
+private:
+    PyObject* type_ {nullptr};
+};
+
+// Bridge the in-flight C++ exception to a Python error: a refused argument (std::invalid_argument, scilex::argument_error)
+// -> scilex._errors.ValueError, a call out of order (scilex::state_error) -> scilex._errors.RuntimeError, and through the
+// shared substrate bad_alloc -> MemoryError, any other std::exception -> scilex.error, else internal error.
+PyObject* set_cpp_error()
+{
+    try {
+        throw;
+    }
+    catch (const std::invalid_argument& error) {
+        PyErr_SetString(library_type {"ValueError", PyExc_ValueError}, error.what());
+    }
+    catch (const scilex::state_error& error) {
+        PyErr_SetString(library_type {"RuntimeError", PyExc_RuntimeError}, error.what());
+    }
+    catch (...) {
+        return sb::set_cpp_error(sciforge_module_error());
+    }
+    return nullptr;
+}
 
 constexpr const char* CAPSULE_NAME        = "scilex.lexer";
 constexpr const char* SCAN_CAPSULE_NAME   = "scilex.scan";
@@ -148,7 +193,7 @@ int read_source(PyObject* obj, const char** data, Py_ssize_t* len, bool* is_byte
         *is_bytes = false;
         return 0;
     }
-    PyErr_SetString(PyExc_TypeError, "expected str or bytes");
+    PyErr_SetString(library_type {"TypeError", PyExc_TypeError}, "expected str or bytes");
     return -1;
 }
 
@@ -433,7 +478,7 @@ public:
         held_(!state.busy.exchange(true))
     {
         if (!held_) {
-            PyErr_SetString(PyExc_RuntimeError, "a stream is being fed by another thread");
+            PyErr_SetString(library_type {"RuntimeError", PyExc_RuntimeError}, "a stream is being fed by another thread");
         }
     }
     stream_claim(const stream_claim&)            = delete;
@@ -496,7 +541,7 @@ int parse_kinds(PyObject* obj, std::vector<int>* out, const char* field)
             return -1;
         }
         if (overflow != 0 || kind < std::numeric_limits<int>::min() || kind > std::numeric_limits<int>::max()) {
-            PyErr_Format(PyExc_OverflowError, "%s: kind %R does not fit an int", field, item);
+            PyErr_Format(library_type {"OverflowError", PyExc_OverflowError}, "%s: kind %R does not fit an int", field, item);
             Py_DECREF(item);
             return -1;
         }
@@ -673,7 +718,7 @@ PyObject* scilex_compile(PyObject* /*self*/, PyObject* args)
     }
     const std::string_view dfa_name {dfa_str == nullptr ? "auto" : dfa_str};
     if (dfa_name != "auto" && dfa_name != "requested") {
-        PyErr_Format(PyExc_ValueError, "dfa must be 'auto' or 'requested', not '%s'", dfa_str);
+        PyErr_Format(library_type {"ValueError", PyExc_ValueError}, "dfa must be 'auto' or 'requested', not '%s'", dfa_str);
         return nullptr;
     }
     const scilex::dfa_policy dfa {dfa_name == "auto" ? scilex::dfa_policy::automatic : scilex::dfa_policy::requested};
@@ -692,7 +737,7 @@ PyObject* scilex_compile(PyObject* /*self*/, PyObject* args)
             errors = scilex::error_policy::token;
         }
         else if (name != "raise") {
-            PyErr_Format(PyExc_ValueError, "errors must be 'raise' or 'token', not '%s'", errors_str);
+            PyErr_Format(library_type {"ValueError", PyExc_ValueError}, "errors must be 'raise' or 'token', not '%s'", errors_str);
             return nullptr;
         }
     }
@@ -706,7 +751,7 @@ PyObject* scilex_compile(PyObject* /*self*/, PyObject* args)
             columns = scilex::column_unit::utf16;
         }
         else if (name != "bytes") {
-            PyErr_Format(PyExc_ValueError,
+            PyErr_Format(library_type {"ValueError", PyExc_ValueError},
                          "columns must be 'bytes', 'codepoints', or 'utf16', not '%s'", columns_str);
             return nullptr;
         }
@@ -1014,7 +1059,7 @@ PyObject* scilex_end_of(PyObject* /*self*/, PyObject* args)
     if (offset < 0 || line < 1 || column < 1 || offset > text_size || lexeme_size > text_size - offset
         || std::string_view(text_data + offset, static_cast<std::size_t>(lexeme_size))
              != std::string_view(lexeme_data, static_cast<std::size_t>(lexeme_size))) {
-        PyErr_SetString(PyExc_ValueError, "end_of: the token was not lexed from this source");
+        PyErr_SetString(library_type {"ValueError", PyExc_ValueError}, "end_of: the token was not lexed from this source");
         return nullptr;
     }
     const std::string_view text {text_data, static_cast<std::size_t>(text_size)};
@@ -1227,7 +1272,7 @@ PyObject* scilex_stream_feed(PyObject* /*self*/, PyObject* args)
         return nullptr; // not str/bytes (TypeError set)
     }
     if (state->is_bytes >= 0 && (state->is_bytes == 1) != is_bytes) {
-        PyErr_SetString(PyExc_TypeError, state->is_bytes == 1 ? "stream fed str after bytes"
+        PyErr_SetString(library_type {"TypeError", PyExc_TypeError}, state->is_bytes == 1 ? "stream fed str after bytes"
                                                               : "stream fed bytes after str");
         return nullptr;
     }
@@ -1369,12 +1414,12 @@ PyObject* scilex_layout(PyObject* /*self*/, PyObject* args)
     }
     const std::string_view tabs_view {tabs_name};
     if (tabs_view != "columns" && tabs_view != "python") {
-        PyErr_Format(PyExc_ValueError, "tabs must be 'columns' or 'python', not '%s'", tabs_name);
+        PyErr_Format(library_type {"ValueError", PyExc_ValueError}, "tabs must be 'columns' or 'python', not '%s'", tabs_name);
         return nullptr;
     }
     const scilex::tab_policy tabs {tabs_view == "python" ? scilex::tab_policy::python : scilex::tab_policy::columns};
     if (tabs == scilex::tab_policy::python && source == nullptr) {
-        PyErr_SetString(PyExc_ValueError, "tabs='python' measures the source's indentation: pass source=");
+        PyErr_SetString(library_type {"ValueError", PyExc_ValueError}, "tabs='python' measures the source's indentation: pass source=");
         return nullptr;
     }
     const Py_ssize_t count = PySequence_Size(seq);
@@ -1453,7 +1498,7 @@ PyObject* scilex_layout(PyObject* /*self*/, PyObject* args)
         result = nullptr;
     }
     catch (const std::invalid_argument& error) {
-        PyErr_SetString(PyExc_ValueError, error.what());
+        PyErr_SetString(library_type {"ValueError", PyExc_ValueError}, error.what());
         result = nullptr;
     }
     catch (...) {

@@ -105,8 +105,10 @@ The **Python binding** (abi3, CPython Limited API) mirrors this surface:
 `Lexer.tokenize`, `Lexer.scan` (a lazy generator), and `Layout.apply`, each taking
 `eof=True` for the terminal token. A token is a real `Token` class with a structured
 `Position` (`offset` / `line` / `column`, also reachable as `token.position`); a
-lexical error is `scilex.error` (aliased `LexerError`) carrying a `.position` and a
-`.context` snippet of the source around the offending byte (with an enriched message).
+lexical error is a `scilex.LexError` carrying a `.position` and a
+`.context` snippet of the source around the offending byte (with an enriched message). Whatever the binding raises is a
+`scilex.error` (aliased `LexerError`) and the built-in type of its kind — a `LexError`, a `LayoutError` and a
+`GrammarError` are `ValueError`s — so `except scilex.error` takes it all and `except ValueError` still works.
 `scilex.get_include()` returns the header directory, so a C++ project can compile
 against SciLex located through its Python install (add `real.get_include()` too,
 since SciLex's headers include REAL's).

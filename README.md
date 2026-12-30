@@ -116,6 +116,11 @@ except scilex.error as e:
     e.context
 ```
 
+Whatever SciLex raises is a `scilex.error` and also the built-in type of its kind: `except scilex.error` takes it all,
+and `except ValueError` still takes a refused argument, a text no rule lexes (`scilex.LexError`), an indentation no
+block opened (`scilex.LayoutError`) or a malformed grammar (`scilex.GrammarError`); a wrong-typed argument is a
+`TypeError` too. Only `MemoryError`, and `OSError` from reading a grammar file, pass as they are.
+
 For significant indentation:
 
 ```python

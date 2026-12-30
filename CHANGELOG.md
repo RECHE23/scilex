@@ -42,6 +42,13 @@ fuzz oracle.
   is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both (S-05).
 
 ### Changed
+- **In Python, whatever SciLex raises is a `scilex.error` and the built-in type of its kind** (norm Q6): a refused
+  argument is a `ValueError`, a wrong-typed one a `TypeError`, a kind past an int an `OverflowError`, a stream fed by
+  two threads a `RuntimeError`, each of them a `scilex.error` too; `LexError`, `LayoutError` and `GrammarError` are
+  also `ValueError`s. A malformed rule (not a sequence, too short, an `in_mode` that is no list), a kind past an int, a
+  grammar that is no `str`, a `Layout.apply` or `end_of` given something other than tokens raised CPython's own
+  `TypeError`, `IndexError`, `OverflowError` or `AttributeError`; they now name the rule or the argument. Only
+  `MemoryError`, and `OSError` from reading a grammar file, pass as they are.
 - **Every exception SciLex throws is a `scilex::error`**, the class `core/error.hpp` shares with the family's libraries,
   and still the standard exception of its kind (norm Q6): `catch (const scilex::error&)` takes them all, and a handler of
   the standard type takes what it took. `lex_error`, `layout_error` and `grammar_error` derive from
