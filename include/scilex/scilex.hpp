@@ -1,5 +1,5 @@
 /*!
- * \file scilex.hpp
+ * \file scilex/scilex.hpp
  * \brief Single public header for SciLex — include this to use the library.
  *
  * SciLex is a small, header-only C++20 lexer built on REAL. It turns an

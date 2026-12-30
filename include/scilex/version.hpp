@@ -1,5 +1,5 @@
 /*!
- * \file version.hpp
+ * \file scilex/version.hpp
  * \brief SciLex's version, for the preprocessor and at run time.
  *
  * `make release` rewrites the three numeric macros; \ref SCILEX_VERSION_STRING derives from them, and

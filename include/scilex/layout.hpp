@@ -1,5 +1,5 @@
 /*!
- * \file layout.hpp
+ * \file scilex/layout.hpp
  * \brief Optional indentation layout: insert NEWLINE / INDENT / DEDENT tokens.
  *
  * Some languages (Python-like, e.g. SciLang) make indentation significant. This

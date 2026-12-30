@@ -1,5 +1,5 @@
 /*!
- * \file grammar.hpp
+ * \file scilex/grammar.hpp
  * \brief The `.lex` grammar format: rules written as text, parsed into \ref scilex::rule lists.
  *
  * Optional, and not included by `scilex.hpp`: the lexer itself takes C++ rule lists, and a program

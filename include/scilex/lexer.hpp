@@ -1,5 +1,5 @@
 /*!
- * \file lexer.hpp
+ * \file scilex/lexer.hpp
  * \brief The lexer: maximal-munch tokenization over a set of REAL patterns.
  *
  * SciLex is a thin layer over REAL. Each \ref scilex::rule pairs a token kind

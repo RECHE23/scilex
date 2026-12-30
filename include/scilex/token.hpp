@@ -1,5 +1,5 @@
 /*!
- * \file token.hpp
+ * \file scilex/token.hpp
  * \brief The token produced by the lexer and its source position.
  *
  * A token is a non-owning view into the source text (a \ref scilex::token
