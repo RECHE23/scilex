@@ -496,6 +496,8 @@ version-check:
 	 real=$$(sed -nE 's/^set\(SCILEX_REAL_TAG "(v[0-9][0-9.]*)".*/\1/p' CMakeLists.txt); \
 	 readme=$$(sed -nE 's/.*-DSCILEX_REAL_TAG=(v[0-9][0-9.]*[0-9]).*/\1/p' README.md); \
 	 if [ "$$real" != "$$readme" ]; then echo "version-check: DRIFT CMakeLists.txt's SCILEX_REAL_TAG=$$real vs README.md's $$readme"; exit 1; fi; \
+	 floor=$$(sed -nE 's/.*real-regex>=([0-9][0-9.]*).*/v\1/p' pyproject.toml | head -1); \
+	 if [ "$$real" != "$$floor" ]; then echo "version-check: DRIFT CMakeLists.txt's SCILEX_REAL_TAG=$$real vs pyproject.toml's $$floor"; exit 1; fi; \
 	 echo "version-check: $$py (pyproject = __init__ = version.hpp = CMake-derived = getting-started's tag; README's REAL tag $$real)"
 
 # The complete local quality gate in one command — the canonical pre-push check
@@ -565,7 +567,11 @@ install-smoke:
 	 $(CMAKE) -S cmake/smoke -B "$$work/b" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null; \
 	 $(CMAKE) --build "$$work/b" >/dev/null; \
 	 (cd "$$work/b" && $(CTEST) --output-on-failure); \
-	 echo "install-smoke: OK (find_package(scilex) + transitive real::real from one prefix)"
+	 sed -i.bak -E 's/set\(PACKAGE_VERSION "[^"]*"\)/set(PACKAGE_VERSION "2026.10.18")/' "$$pfx/lib/cmake/real/realConfigVersion.cmake"; \
+	 if $(CMAKE) -S cmake/smoke -B "$$work/old-real" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null 2>&1; then \
+	   echo "install-smoke: FAIL — find_package(scilex) accepted an older REAL (2026.10.18) at configure time"; exit 1; \
+	 fi; \
+	 echo "install-smoke: OK (find_package(scilex) + transitive real::real from one prefix; older REAL refused)"
 
 uninstall:
 	$(PYTHON) -m pip uninstall -y scilex
@@ -622,7 +628,7 @@ clean:
 # Optional, so a checkout without the sibling (CI pins its own SciForge) still runs every other target.
 SCIFORGE_MAKE    ?= ../sciforge/make
 QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene headers-alone core-check coverage-gate
-QUALITY_PUSH     := actionlint doc-no-coverage doc-check docs-site-gate misra test example python-oracle cpp-oracle xml-oracle \
+QUALITY_PUSH     := actionlint doc-no-coverage doc-check docs-site-gate misra test install-smoke example python-oracle cpp-oracle xml-oracle \
                     css-oracle yaml-oracle julia-oracle fuzz-check exhaustive-lex python-test check-sabotage stubtest-gate \
                     lint-gate test-gcc sanitize tsan
 QUALITY_RELEASE  := fuzz-long

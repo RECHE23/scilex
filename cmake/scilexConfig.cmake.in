@@ -2,8 +2,8 @@
 
 include(CMakeFindDependencyMacro)
 # SciLex is header-only on top of REAL; a downstream consumer needs REAL's
-# config package on the prefix path too (real::real is linked transitively).
-find_dependency(real)
+# config package, at least the version SciLex builds against, on the prefix path too.
+find_dependency(real @SCILEX_REAL_VERSION@)
 
 include("${CMAKE_CURRENT_LIST_DIR}/scilexTargets.cmake")
 

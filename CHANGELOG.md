@@ -59,8 +59,8 @@ and `scilex.error`.
   past its captures. Since 2026.10.19 an anchored match of a pattern with a lookaround no longer leases the search
   DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
   13.41 → 14.07 and 22.93 → 25.49, every other grammar within 2 %, the tokens the same (one build against the two
-  headers, alternated three times on an M1 Pro). The FetchContent tag, CI's checkouts and the build requirement
-  move with it.
+  headers, alternated three times on an M1 Pro). The FetchContent tag, the installed CMake package's
+  `find_dependency(real)`, CI's checkouts and the build requirement move with it.
 
 ### Fixed
 

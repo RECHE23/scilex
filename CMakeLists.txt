@@ -53,6 +53,13 @@ set(SCILEX_REAL_REPO "${_scilex_real_repo}"
 # Default to REAL's released tag so a FetchContent build is reproducible (override
 # with -DSCILEX_REAL_TAG=main to track the latest during co-development).
 set(SCILEX_REAL_TAG "v2026.12.0" CACHE STRING "REAL git tag when fetching")
+if(SCILEX_REAL_TAG MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)$")
+    set(SCILEX_REAL_VERSION "${CMAKE_MATCH_1}")
+elseif(_scilex_pyproject MATCHES "real-regex>=([0-9]+\\.[0-9]+\\.[0-9]+)")
+    set(SCILEX_REAL_VERSION "${CMAKE_MATCH_1}")
+else()
+    message(FATAL_ERROR "SciLex: could not derive REAL's version from SCILEX_REAL_TAG or pyproject.toml")
+endif()
 
 if(SCILEX_FETCH_DEPS)
     include(FetchContent)
