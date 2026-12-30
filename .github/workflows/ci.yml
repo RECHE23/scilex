@@ -56,6 +56,21 @@ jobs:
       enable-windows-msvc: true
       enable-arm: true
 
+  # The FetchContent snippet and C++ program of docs/site/getting-started.md, configured, built and run in
+  # an isolated project with no sibling checkout of REAL (SCILEX_FETCH_DEPS fetches REAL from GitHub).
+  cmake-snippet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: scilex
+          fetch-depth: 0
+      - name: Install cmake + g++
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
+      - name: Configure, build and run a project from the documented CMake snippet
+        run: python3 scilex/tools/check_cmake_snippet.py --self-test && python3 scilex/tools/check_cmake_snippet.py
+
   # Python binding (abi3) build + unittest via SciForge's reusable spine. The lexer
   # binding has no platform-specific interop, so Linux suffices: linux x {3.11, 3.14}, 3.11 being the
   # floor real-regex, the build dependency, requires. It compiles against REAL's headers, passed as a

@@ -93,7 +93,8 @@ and `scilex.error`.
 - **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
 - **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
   fetched from GitHub. `make release-bump` writes the release's tag into the guide's example, and the README's REAL tag
-  is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both.
+  is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both, and
+  CI's `cmake-snippet` job configures, builds and runs a project from the guide's snippet.
 
 ### Development
 
