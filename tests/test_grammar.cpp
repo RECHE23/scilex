@@ -152,6 +152,7 @@ namespace {
     EXPECT_EQ(skipped_role.column(), 10U);
     EXPECT_EQ(skipped_role.cause(), "a skip rule emits no token, so it takes no part in the indentation");
     EXPECT_EQ(refusal("A\ta\textend=block skip\n").column(), 5U);
+    EXPECT_EQ(refusal("A\ta\tskip extend=block indent=key\n").column(), 10U); // the first of the two
     EXPECT_EQ(refusal("A\ta\textend=lines continue=\n").cause(), "empty name in continue=");
     EXPECT_EQ(refusal("A\ta\textend=lines continue=B\n").cause(), "no fragment or rule is named 'B' (continue= names one)");
     const scilex::grammar_error unextended {refusal("A\ta\tcontinue=A\n")};
