@@ -47,6 +47,8 @@ fuzz oracle.
   move with it.
 
 ### Development
+- CI's `commits` job runs `tools/check_commits.sh`: every commit is the maintainer's alone, no AI tool or agent
+  credited in a message or named as author or committer (norm Q17).
 - The tests and every C++ program the Makefile builds compile with the family's warnings, `-Wshadow -Wconversion
   -Wsign-conversion` included, as errors (norm Q16); the code needed no change.
 - Every workflow is read-only by default; `docs.yml`'s Pages and OIDC rights move to the job that deploys (norm Q15).

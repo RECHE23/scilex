@@ -22,6 +22,16 @@ permissions:
   contents: read
 
 jobs:
+  # Every commit is René Chenard's alone (norm Q17): no AI tool or agent credited, none as author or committer.
+  commits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: sh tools/check_commits.sh
+
   # Lint (format + MISRA) via SciForge's reusable spine: pins clang-tidy-18 and runs
   # this repo's make format-check / misra against the shared lint/ config. SciLex's
   # MISRA TU needs REAL's headers, so real-regex is checked out as a dep sibling.
