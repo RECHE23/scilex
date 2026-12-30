@@ -1,45 +1,230 @@
 #!/usr/bin/env python3
 """Every checkout of REAL in .github/workflows names CMake's SCILEX_REAL_TAG.
 
-usage: tools/check_real_pins.py
+usage: tools/check_real_pins.py [--self-test]
 
 A `repository: RECHE23/real-regex` step needs a `ref:` in the same `with:` block, and a reusable workflow's
 `deps` JSON its "ref"; both must be the tag CMakeLists.txt fetches. A checkout without one builds against REAL's
 default branch, whatever SciLex requires. Exits 1 on a drift, with each place.
 """
+from __future__ import annotations
+
+import json
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+REAL_REPO = "RECHE23/real-regex"
 
 
-def main():
+def unquote_yaml_scalar(raw: str) -> str:
+    """Read a single-line YAML scalar (single-quoted, double-quoted, or plain), dropping any trailing comment."""
+    text = raw.strip()
+    if not text or text.startswith("#"):
+        return ""
+    if text.startswith("'"):
+        chars: list[str] = []
+        i = 1
+        while i < len(text):
+            if text[i] == "'":
+                if i + 1 < len(text) and text[i + 1] == "'":
+                    chars.append("'")
+                    i += 2
+                    continue
+                rest = text[i + 1 :].lstrip()
+                if not rest or rest.startswith("#"):
+                    return "".join(chars)
+                break
+            chars.append(text[i])
+            i += 1
+        raise ValueError(f"unterminated single-quoted scalar: {raw!r}")
+    if text.startswith('"'):
+        value, end = json.JSONDecoder().raw_decode(text)
+        rest = text[end:].lstrip()
+        if isinstance(value, str) and (not rest or rest.startswith("#")):
+            return value
+        raise ValueError(f"invalid double-quoted scalar: {raw!r}")
+    return re.split(r"\s+#", text, maxsplit=1)[0].strip()
+
+
+def parse_deps(raw: str) -> list[object]:
+    """Parse a workflow's `deps:` value (a quoted JSON string or an inline JSON array)."""
+    text = raw.strip()
+    if text.startswith(("'", '"')):
+        decoded = json.loads(unquote_yaml_scalar(text))
+    else:
+        decoded, end = json.JSONDecoder().raw_decode(text)
+        rest = text[end:].lstrip()
+        if rest and not rest.startswith("#"):
+            raise ValueError(f"trailing text after deps JSON: {rest!r}")
+    if not isinstance(decoded, list):
+        raise ValueError("deps JSON must be a list")
+    return decoded
+
+
+def check_workflow(name: str, content: str, tag: str) -> tuple[int, list[str]]:
+    """Return (REAL checkout sites, drift descriptions) for one workflow file."""
+    bad: list[str] = []
+    sites = 0
+    lines = content.splitlines()
+    for idx, line in enumerate(lines):
+        number = idx + 1
+        if line.lstrip().startswith("#"):
+            continue
+        deps_match = re.match(r"^\s*deps:\s*(.+?)\s*$", line)
+        if deps_match:
+            try:
+                entries = parse_deps(deps_match.group(1))
+            except (ValueError, json.JSONDecodeError):
+                sites += 1
+                bad.append(f"{name}:{number}: invalid deps JSON")
+                continue
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    sites += 1
+                    bad.append(f"{name}:{number}: invalid deps entry")
+                elif entry.get("repo") == REAL_REPO:
+                    sites += 1
+                    ref = entry.get("ref")
+                    if not isinstance(ref, str) or not ref:
+                        bad.append(f"{name}:{number}: deps entry has no ref (REAL's default branch)")
+                    elif ref != tag:
+                        bad.append(f"{name}:{number}: deps ref {ref}")
+        repo_match = re.match(r"^(\s*)repository:\s*(.+?)\s*$", line)
+        if repo_match:
+            try:
+                repo = unquote_yaml_scalar(repo_match.group(2))
+            except ValueError:
+                repo = ""
+            if repo == REAL_REPO:
+                sites += 1
+                indent = len(repo_match.group(1))
+                start = idx
+                while start > 0:
+                    prev = lines[start - 1]
+                    stripped = prev.lstrip()
+                    if stripped and not stripped.startswith("#"):
+                        prev_indent = len(prev) - len(stripped)
+                        if prev_indent < indent or (prev_indent == indent and stripped.startswith("- ")):
+                            break
+                    start -= 1
+                end = idx + 1
+                while end < len(lines):
+                    following = lines[end]
+                    stripped = following.lstrip()
+                    if stripped and not stripped.startswith("#"):
+                        next_indent = len(following) - len(stripped)
+                        if next_indent < indent or (next_indent == indent and stripped.startswith("- ")):
+                            break
+                    end += 1
+                refs: list[str] = []
+                for sibling in lines[start:end]:
+                    if len(sibling) - len(sibling.lstrip()) != indent:
+                        continue
+                    ref_match = re.match(r"^\s*ref:\s*(.*)$", sibling)
+                    if ref_match:
+                        try:
+                            refs.append(unquote_yaml_scalar(ref_match.group(1)))
+                        except ValueError:
+                            refs.append("")
+                if not refs or not refs[0]:
+                    bad.append(f"{name}:{number}: no ref (REAL's default branch)")
+                elif refs[0] != tag:
+                    bad.append(f"{name}:{number}: ref {refs[0]}")
+    return sites, bad
+
+
+def self_test() -> int:
+    tag = "v2026.12.0"
+    good = (
+        "jobs:\n"
+        "  a:\n"
+        "    with:\n"
+        '      deps: \'[{"repo":"RECHE23/real-regex","path":"real-regex","ref":"v2026.12.0"}]\'\n'
+        "  b:\n"
+        "    with:\n"
+        '      deps: \'[{"ref": "v2026.12.0", "path": "real-regex", "repo": "RECHE23/real-regex"}]\'\n'
+        "  c:\n"
+        "    steps:\n"
+        "      - uses: actions/checkout@v6\n"
+        "        with:\n"
+        '          repository: "RECHE23/real-regex"\n'
+        "          ref: 'v2026.12.0'\n"
+        "      - uses: actions/checkout@v6\n"
+        "        with:\n"
+        "          ref: v2026.12.0\n"
+        "          repository: 'RECHE23/real-regex'\n"
+    )
+    cases = (
+        ("pinned deps in either key order and quoted repositories pass", good, 4, False),
+        (
+            "deps entry without ref is refused",
+            '    with:\n      deps: \'[{"repo":"RECHE23/real-regex","path":"real-regex"}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "deps entry with ref before repo and wrong tag is refused",
+            '    with:\n      deps: \'[{"ref": "v2026.10.0", "repo": "RECHE23/real-regex"}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "deps entry with empty ref is refused",
+            '    with:\n      deps: \'[{"repo": "RECHE23/real-regex", "ref": ""}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "malformed deps JSON is refused",
+            "    with:\n      deps: '[{not json}]'\n",
+            1,
+            True,
+        ),
+        (
+            "double-quoted repository without ref is refused",
+            '      - uses: actions/checkout@v6\n        with:\n          repository: "RECHE23/real-regex"\n',
+            1,
+            True,
+        ),
+        (
+            "single-quoted repository with wrong ref is refused",
+            "      - uses: actions/checkout@v6\n        with:\n          repository: 'RECHE23/real-regex'\n"
+            "          ref: main\n",
+            1,
+            True,
+        ),
+    )
+    failures = 0
+    for label, workflow, expected_sites, should_fail in cases:
+        sites, bad = check_workflow("ci.yml", workflow, tag)
+        if sites != expected_sites or bool(bad) != should_fail:
+            print(f"check_real_pins --self-test: FAILED — {label} (sites={sites}, bad={bad})")
+            failures += 1
+    if failures:
+        return 1
+    print(f"check_real_pins --self-test: OK — {len(cases)} cases")
+    return 0
+
+
+def main() -> int:
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     found = re.search(r'^set\(SCILEX_REAL_TAG "(v[0-9][0-9.]*)"', (ROOT / "CMakeLists.txt").read_text(), re.M)
     if found is None:
         print("check_real_pins: no SCILEX_REAL_TAG in CMakeLists.txt")
         return 1
-    tag, bad, sites = found.group(1), [], 0
+    tag = found.group(1)
+    bad: list[str] = []
+    sites = 0
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
-        lines = path.read_text().splitlines()
-        for number, line in enumerate(lines, 1):
-            for ref in re.findall(r'"repo":"RECHE23/real-regex"[^}]*"ref":"([^"]*)"', line):
-                sites += 1
-                if ref != tag:
-                    bad.append(f"{path.name}:{number}: deps ref {ref}")
-            if re.match(r"\s*repository:\s*RECHE23/real-regex\s*$", line):
-                sites += 1
-                indent = len(line) - len(line.lstrip())
-                block = []
-                for following in lines[number:]:
-                    if following.strip() and len(following) - len(following.lstrip()) < indent:
-                        break
-                    block.append(following)
-                refs = [m.group(1) for m in (re.match(r"\s*ref:\s*(\S+)", b) for b in block) if m]
-                if not refs:
-                    bad.append(f"{path.name}:{number}: no ref (REAL's default branch)")
-                elif refs[0] != tag:
-                    bad.append(f"{path.name}:{number}: ref {refs[0]}")
+        file_sites, file_bad = check_workflow(path.name, path.read_text(), tag)
+        sites += file_sites
+        bad.extend(file_bad)
+    if sites == 0:
+        print("check_real_pins: no REAL checkout found in .github/workflows")
+        return 1
     for place in bad:
         print(f"check_real_pins: {place}, not {tag}")
     if not bad:

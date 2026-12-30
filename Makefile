@@ -508,7 +508,7 @@ version-check:
 check-pins:
 	@if test -x $(SCIFORGE_TOOLS)/check-pins.sh; then $(SCIFORGE_TOOLS)/check-pins.sh .; \
 	 else echo "check-pins: WARN — $(SCIFORGE_TOOLS)/check-pins.sh absent, skipped (CI covers it)"; fi
-	@python3 tools/check_real_pins.py
+	@python3 tools/check_real_pins.py --self-test && python3 tools/check_real_pins.py
 
 # Fail-fast: cheap/fast first (format, version, pins, doc), expensive last (sanitize, coverage).
 # The steps of the verification tiers (make/quality.mk, below) that take arguments or wrap a tool, as targets of their own.

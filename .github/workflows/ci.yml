@@ -99,7 +99,7 @@ jobs:
       - name: Pin-drift lint (SciForge pins consistent)
         run: bash sciforge/tools/check-pins.sh scilex
       - name: Pin-drift lint (every checkout of REAL at CMake's SCILEX_REAL_TAG)
-        run: python3 scilex/tools/check_real_pins.py
+        run: python3 scilex/tools/check_real_pins.py --self-test && python3 scilex/tools/check_real_pins.py
       - name: Exhaustive lexer-oracle check (scilex::lexer vs reference.hpp)
         run: make -C scilex exhaustive-lex
 
