@@ -86,7 +86,11 @@ the historical behaviour, unchanged. Under \ref scilex::error_policy::token, the
   ends at the first later position where a rule matches with positive length.
 - **#3** yields one **zero-width** \ref scilex::error_token token at the end position, then unwinds to the
   root; any tokens already emitted stay.
-- **#2** and **#4** stay **fatal** (they still raise) — recovery cannot make progress at them.
+- **#2** becomes recovery too: the winning match, which has a length, is emitted as **one**
+  \ref scilex::error_token token holding its bytes — a skip rule's included — and the pop is not applied, so
+  the stack stays at its root and lexing resumes after those bytes.
+- **#4** stays **fatal** (it still raises) — recovery cannot make progress at a match of no length. A push past
+  \ref scilex::max_mode_depth stays fatal as well: the bound guards memory.
 
 \section spec_layout Layout Awareness (Level A)
 

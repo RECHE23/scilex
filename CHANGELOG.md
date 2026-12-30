@@ -7,9 +7,10 @@ fuzz oracle.
 
 ## Unreleased
 
-A month's first release. The two changes under **Breaking** ask for an edit only where C++ code names the error token
-kind, or a CMake project asks `find_package` for an older month; everything that compiled, ran and caught before still
-does, with more caught by `scilex::error` and `scilex.error`.
+A month's first release. Of the three changes under **Breaking**, two ask for an edit only where C++ code names the
+error token kind, or a CMake project asks `find_package` for an older month; the third changes what error recovery
+does with a closing token that has nothing to close. Everything else that compiled, ran and caught before still does,
+with more caught by `scilex::error` and `scilex.error`.
 
 ### Breaking
 
@@ -21,6 +22,12 @@ does, with more caught by `scilex::error` and `scilex.error`.
   `SameMajorVersion`): a month's first release may break code (RELEASING.md), so `find_package(scilex 2026.10)`
   no longer takes 2026.12, nor does `find_package(scilex 2026)`. Ask for the month you build against. The version file
   is also `ARCH_INDEPENDENT`: a header-only package serves a 32-bit build from a 64-bit host's install.
+- **Under error recovery, a pop at the root mode is an error token, no longer a `lex_error`** (`error_policy::token`,
+  Python `errors="token"`, the CLI's `--errors=token`). A token whose rule pops the mode stack while it is at its root
+  — a `)` with no `(` before it — is emitted as one `scilex::error_token` (`scilex.ERROR`) holding its bytes, even when
+  its rule skips; the stack stays at the root and lexing goes on. Code that caught the error to report an unmatched
+  closer finds it in the token stream instead, at the same position. The default policy still raises, and a
+  zero-length match and a push past `max_mode_depth` still raise under both.
 
 ### Changed
 

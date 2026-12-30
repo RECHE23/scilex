@@ -123,20 +123,26 @@ namespace {
     EXPECT_EQ(ora == want, true);
   }
 
-  // §spec_failures — a pop at the root (#2) and a zero-length match (#4) stay fatal, even under token.
-  TEST(spec_fatal_failures_stay_fatal)
+  // §spec_failures — under token a pop at the root (#2) is one error token of its bytes, the lexer and the
+  // reference agreeing; a zero-length match (#4) stays fatal.
+  TEST(spec_a_pop_at_the_root_recovers_a_zero_length_match_stays_fatal)
   {
     using op = scilex::mode_action::op;
     std::vector<scilex::rule> root_pop;
     root_pop.push_back(rule(IDENT, "[a-z]+"));
     root_pop.push_back(rule(1, R"(\))", false, {}, scilex::mode_action {.operation = op::pop}));
-    EXPECT_THROWS(scilex::lexer(std::move(root_pop), {}, {}, scilex::error_policy::token).tokenize("a)"),
-                  scilex::lex_error);      // #2 pop-at-root
+    const auto lexed {scilex::lexer(root_pop, {}, {}, scilex::error_policy::token).tokenize("a)a")};
+    // #2 pop-at-root, recovered: one error token, as the reference has it; raise still throws.
+    EXPECT_EQ(lexed.size(), 3U);
+    EXPECT_EQ(lexed[1].kind, scilex::error_token);
+    EXPECT_EQ(scilex::fuzz::tokens_equal(lexed, scilex::fuzz::reference_tokenize_recover(root_pop, "a)a")), true);
+    EXPECT_THROWS(scilex::lexer(std::move(root_pop)).tokenize("a)a"), scilex::lex_error);
 
+    // #4 zero-length: "a*" matches empty on 'b', fatal under token too.
     std::vector<scilex::rule> nullable;
-    nullable.push_back(rule(IDENT, "a*")); // matches empty on 'b'
+    nullable.push_back(rule(IDENT, "a*"));
     EXPECT_THROWS(scilex::lexer(std::move(nullable), {}, {}, scilex::error_policy::token).tokenize("b"),
-                  scilex::lex_error);      // #4 zero-length
+                  scilex::lex_error);
   }
 
   // §spec_reserved — the five reserved kinds are mutually distinct (a static guard on the contract).

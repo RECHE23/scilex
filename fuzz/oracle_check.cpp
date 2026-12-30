@@ -570,8 +570,9 @@ namespace {
                     << "  input (" << input.size() << " bytes): " << preview(input) << '\n';
           ++failures;
         }
-        // Recovery on the crafted #2/#3/#4 cases: pop-at-root and zero-length stay fatal (both throw
-        // together), EOF-inside-a-mode yields the zero-width ERROR — the recovery reference pins it all.
+        // Recovery on the crafted #2/#3/#4 cases: a pop at the root yields an ERROR token of its bytes,
+        // zero-length stays fatal (both throw together), EOF-inside-a-mode yields the zero-width ERROR —
+        // the recovery reference pins it all.
         const scilex::fuzz::result recovered {scilex::fuzz::check_recover(gram.rules, token_lex, input)};
         if (!recovered.ok) {
           std::cerr << "FAIL [" << gram.name << " token] " << recovered.invariant << '\n'

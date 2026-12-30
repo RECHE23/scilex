@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | a byte no rule of the active mode can begin | `no rule matches in mode '…'` | an ERROR token |
 | a winning match of length zero | `zero-length match in mode '…'` | still fatal |
-| a pop at the root mode | `cannot pop the mode stack` | still fatal |
+| a pop at the root mode | `cannot pop the mode stack` | an ERROR token of the popping token's bytes |
 | a push past `max_mode_depth` | `cannot push another mode` | still fatal |
 | input ending inside a pushed mode | `unterminated mode '…'` | a zero-width ERROR token at the end |
 
@@ -51,3 +51,19 @@ matches again:
 The run stays in its mode and fires no transition. Finding where it ends costs a first-byte test per
 position, so a noisy input stays cheap; a rule that scans far before failing is what makes recovery
 expensive on a long run, which a definite leading byte avoids.
+
+A token whose rule pops the root mode — a closing bracket with no opening one — has nothing to return to.
+Under recovery its bytes become one ERROR token, even when its rule skips, and lexing goes on at the root:
+
+```pycon
+>>> brackets = scilex.Lexer([
+...     (1, r"[a-z]+", False, ["default", "paren"]),
+...     (2, r"\(", False, ["default", "paren"], ("push", "paren")),
+...     (3, r"\)", False, ["paren"], ("pop",)),
+...     (4, r"\)", False, ["default"], ("pop",)),
+... ], errors="token")
+>>> [(t.kind == scilex.ERROR, t.lexeme) for t in brackets.tokenize("(a)b)c")]
+[(False, '('), (False, 'a'), (False, ')'), (False, 'b'), (True, ')'), (False, 'c')]
+```
+
+A zero-length winning match and a push past `max_mode_depth` stay fatal under either policy.

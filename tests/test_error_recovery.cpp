@@ -1,7 +1,8 @@
 // Error recovery (scilex::error_policy::token): a maximal run of bytes that no rule in the active
 // mode can begin is emitted as one reserved `scilex::error_token` token (its lexeme the exact bytes) rather
 // than thrown; a pushed mode still open at end of input yields one zero-width error token at the EOF;
-// and the fatal cases (a pop at the root, a zero-length match) still throw under either policy. The
+// a pop at the root emits its token's bytes as one error token and stays at the root; and the fatal
+// case (a zero-length match) still throws under either policy. The
 // default policy (raise) is unchanged — the rest of the suite pins that.
 #include <algorithm>
 #include <string>
@@ -267,15 +268,87 @@ namespace {
     EXPECT_EQ(toks[4].kind, 2);      // the ')' pops
   }
 
-  TEST(a_pop_at_the_root_stays_fatal_under_token)
+  // Words, and a ')' that pops: at the root it has nothing to leave (#2). `skip_close` makes the ')' a skip
+  // rule; `dfa` the per-rule path (false) or every mode's DFA (true).
+  scilex::lexer root_pop_lexer(scilex::error_policy policy,
+                               bool                 skip_close = false,
+                               bool                 dfa        = false)
   {
     std::vector<scilex::rule> rules;
     rules.push_back({.kind = WORD, .pattern = real::regex("[a-z]+")});
-    scilex::rule bad {.kind = 2, .pattern = real::regex(R"(\))")};
-    bad.action = scilex::mode_action {.operation = scilex::mode_action::op::pop};
-    rules.push_back(bad);
-    scilex::lexer lex {std::move(rules), {}, {}, scilex::error_policy::token};
-    EXPECT_THROWS(lex.tokenize("a)"), scilex::lex_error); // #2 is fatal even under recovery
+    scilex::rule close {.kind = 2, .pattern = real::regex(R"(\))"), .skip = skip_close};
+    close.action = scilex::mode_action {.operation = scilex::mode_action::op::pop};
+    rules.push_back(close);
+    return scilex::lexer {std::move(rules), {}, {}, policy, scilex::column_unit::bytes,
+                          dfa ? scilex::dfa_policy::automatic : scilex::dfa_policy::requested};
+  }
+
+  TEST(a_pop_at_the_root_is_an_error_token_under_token)
+  {
+    for (const bool dfa : {false, true}) {
+      const auto toks = root_pop_lexer(scilex::error_policy::token, false, dfa).tokenize("a)b");
+      EXPECT_EQ(toks.size(), 3U);                   // a · ) (error) · b
+      EXPECT_EQ(toks[0].lexeme, "a"sv);
+      EXPECT_EQ(toks[1].kind, scilex::error_token); // the ')' has nothing to pop: its bytes, as an error
+      EXPECT_EQ(toks[1].lexeme, ")"sv);
+      EXPECT_EQ(toks[1].start.offset, 1U);
+      EXPECT_EQ(toks[1].start.column, 2U);
+      EXPECT_EQ(toks[2].kind, WORD);                // lexing goes on, at the root
+      EXPECT_EQ(toks[2].lexeme, "b"sv);
+    }
+    EXPECT_THROWS(root_pop_lexer(scilex::error_policy::raise).tokenize("a)b"), scilex::lex_error); // raise: unchanged
+  }
+
+  TEST(a_skip_rule_that_pops_the_root_is_an_error_token_too)
+  {
+    const auto toks = root_pop_lexer(scilex::error_policy::token, true).tokenize("a))b");
+    EXPECT_EQ(toks.size(), 4U); // a · ) · ) · b: each popping token its own error, though its rule skips
+    EXPECT_EQ(toks[1].kind, scilex::error_token);
+    EXPECT_EQ(toks[2].kind, scilex::error_token);
+    EXPECT_EQ(toks[2].start.offset, 2U);
+    EXPECT_EQ(toks[3].lexeme, "b"sv);
+  }
+
+  TEST(a_pop_at_the_root_recovers_the_same_in_pieces)
+  {
+    const scilex::lexer lex    {root_pop_lexer(scilex::error_policy::token)};
+    const auto          whole = lex.tokenize("ab)cd");
+    auto                stream {lex.stream()};
+    std::vector<int>    kinds;
+    for (const std::string_view piece : {"a"sv, "b)"sv, "c"sv, "d"sv}) {
+      for (const scilex::token& tok : stream.feed(piece)) {
+        kinds.push_back(tok.kind);
+      }
+    }
+    for (const scilex::token& tok : stream.finish()) {
+      kinds.push_back(tok.kind);
+    }
+    std::vector<int> want;
+    want.reserve(whole.size());
+    for (const scilex::token& tok : whole) {
+      want.push_back(tok.kind);
+    }
+    EXPECT_EQ(kinds == want, true);
+    EXPECT_EQ(want.size(), 3U);
+  }
+
+  TEST(a_pop_inside_a_mode_still_pops_under_token)
+  {
+    // '(' pushes, the first ')' pops back to the root, the second has nothing left to pop.
+    std::vector<scilex::rule> rules;
+    scilex::rule              open {.kind = 1, .pattern = real::regex(R"(\()"), .in_mode = {"default", "grp"}};
+    open.action = scilex::mode_action {.operation = scilex::mode_action::op::push, .target = "grp"};
+    rules.push_back(open);
+    scilex::rule close {.kind = 2, .pattern = real::regex(R"(\))"), .in_mode = {"default", "grp"}};
+    close.action = scilex::mode_action {.operation = scilex::mode_action::op::pop};
+    rules.push_back(close);
+    rules.push_back({.kind = 3, .pattern = real::regex("[a-z]+"), .in_mode = {"default", "grp"}});
+    const scilex::lexer lex  {std::move(rules), {}, {}, scilex::error_policy::token};
+    const auto          toks = lex.tokenize("(a)b)c");
+    EXPECT_EQ(toks.size(), 6U);
+    EXPECT_EQ(toks[2].kind, 2);                   // the first ')' pops
+    EXPECT_EQ(toks[4].kind, scilex::error_token); // the second has nothing to pop
+    EXPECT_EQ(toks[5].kind, 3);
   }
 
   TEST(a_zero_length_match_stays_fatal_under_token)

@@ -344,12 +344,13 @@ namespace scilex::fuzz {
   //!        scilex::error_policy::token), brute-force and independent of the lexer. Encodes the full
   //!        policy: a no-match run (#1) becomes one \ref scilex::error_token token holding the exact
   //!        offending bytes, recovered at the smallest later position where an active rule matches
-  //!        (>0), staying in the current mode (no transition); a zero-length win (#4) and a pop at the
-  //!        root (#2) stay fatal (thrown); input ending inside a pushed mode (#3) yields one zero-width
-  //!        error token at the EOF, then unwinds to the root. Never throws on #1/#3.
+  //!        (>0), staying in the current mode (no transition); a pop at the root (#2) emits the matched
+  //!        bytes as one error token, a skip rule's included, and stays at the root; a zero-length win (#4)
+  //!        stays fatal (thrown); input ending inside a pushed mode (#3) yields one zero-width error token
+  //!        at the EOF, then unwinds to the root. Never throws on #1/#2/#3.
   //!
   //! \param[out] modes_out When non-null, receives the mode name each emitted token was lexed in.
-  //! \throws scilex::lex_error on #4 (zero-length) or #2 (pop at the root) — the fatal cases.
+  //! \throws scilex::lex_error on #4 (zero-length), the fatal case, or a push past scilex::max_mode_depth.
   inline std::vector<scilex::token> reference_tokenize_recover(const std::vector<scilex::rule>& rules,
                                                                std::string_view                 source,
                                                                bool                             emit_skipped  = false,
@@ -428,6 +429,13 @@ namespace scilex::fuzz {
       for (std::size_t i {0}; i < best_len; ++i) {
         step(cursor);
       }
+      if (best->action && best->action->operation == scilex::mode_action::op::pop && stack.size() == 1) {
+        // #2 recovery: the matched bytes become one error token, a skip rule's included; no transition.
+        emit(scilex::token {scilex::error_token, source.substr(start.offset, best_len), start, stack.back().mode_id},
+             mode_name);
+        previous = scilex::error_token;
+        continue;
+      }
       if (emit_skipped || !best->skip) {
         emit(scilex::token {best->kind, source.substr(start.offset, best_len), start, stack.back().mode_id},
              mode_name);
@@ -435,7 +443,7 @@ namespace scilex::fuzz {
       if (!best->skip) {
         previous = best->kind;
       }
-      scilex::apply_transition(*best, start, stack); // #2 (pop at the root) stays fatal here
+      scilex::apply_transition(*best, start, stack);
     }
     if (stack.size() > 1) {
       // #3 recovery: one zero-width error at the EOF, then unwind to the root.
@@ -621,7 +629,7 @@ namespace scilex::fuzz {
   //! \brief Runs the error-recovery invariants for one (grammar, input): the recovery reference must
   //!        equal the \ref scilex::error_policy::token lexer on everything — the error-run lexemes, the
   //!        positions, lazy == eager (so the DFA and Pike scan paths agree on the ERROR tokens), full
-  //!        coverage, and the fatal cases (#4/#2) throwing together. A dense adversarial corpus is the
+  //!        coverage, and the fatal case (#4) throwing together. A dense adversarial corpus is the
   //!        nominal input here.
   //!
   //! \param[in] rules     The grammar's rule list (for the independent recovery reference).
@@ -660,7 +668,7 @@ namespace scilex::fuzz {
       if (reference_pos != lexer_pos) {
         return {false, "recovery: reference and token lexer disagree on the fatal error position"};
       }
-      return {true, nullptr}; // both hit the same fatal (#4/#2) — agreement
+      return {true, nullptr}; // both hit the same fatal error (#4, or a push past max_mode_depth) — agreement
     }
     if (!tokens_equal(reference, eager)) {
       return {false, "recovery: reference != token lexer (error run, kind, or position divergence)"};

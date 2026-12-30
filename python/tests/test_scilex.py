@@ -856,6 +856,15 @@ class ErrorRecoveryTests(unittest.TestCase):
         self.assertEqual(toks[-1].kind, scilex.ERROR)
         self.assertEqual(toks[-1].lexeme, "")
 
+    def test_a_pop_at_the_root_is_an_error_token(self):
+        rules = [(1, "a"), (3, r"\)", False, None, ("pop",))]
+        toks = scilex.Lexer(rules, errors="token").tokenize("a)a")
+        self.assertEqual([(t.kind == scilex.ERROR, t.lexeme) for t in toks],
+                         [(False, "a"), (True, ")"), (False, "a")])
+        self.assertEqual(toks[1].position.column, 2)
+        with self.assertRaises(scilex.LexError):  # raise: unchanged
+            scilex.Lexer(rules).tokenize("a)a")
+
     def test_invalid_errors_value_rejected(self):
         with self.assertRaises(ValueError):
             scilex.Lexer([(1, "a")], errors="skip")

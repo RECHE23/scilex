@@ -113,8 +113,8 @@ INDENT = -2147483646
 DEDENT = -2147483645
 
 #: Reserved kind: a run of bytes no rule could lex, emitted by a lexer built with
-#: ``errors="token"`` instead of raising (INT_MIN + 4). Its ``lexeme`` is the exact
-#: offending bytes. Not the :class:`error` exception — that is unrelated.
+#: ``errors="token"`` instead of raising (INT_MIN + 4), or a token whose rule pops the
+#: root mode. Its ``lexeme`` is the exact offending bytes. Not the :class:`error` exception — that is unrelated.
 ERROR = -2147483644
 
 #: Alias of :class:`error`, the exception raised on an invalid pattern or
@@ -354,7 +354,10 @@ class Lexer:
             unchanged — it raises :class:`error` at the first unlexable byte, exactly as
             before. ``"token"`` opts into recovery: a maximal run of unlexable bytes is
             emitted as one token of reserved kind :data:`ERROR` (its ``lexeme`` the exact
-            bytes) and lexing resumes, so a whole document is tokenized in one pass.
+            bytes) and lexing resumes, so a whole document is tokenized in one pass. A token
+            whose rule pops the root mode is emitted as one :data:`ERROR` token too, and
+            lexing goes on at the root; a zero-length match and a push past the mode stack's
+            bound still raise.
 
             Recovery cost is the cost of a *no-match* in your grammar: at each byte of an
             error run a first-byte pre-filter skips positions no rule can begin (usually

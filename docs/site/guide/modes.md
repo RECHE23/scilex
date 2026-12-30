@@ -107,8 +107,8 @@ DFA for the start of a line and one for past it instead, as for the token before
 - **The stack is bounded** by `scilex::max_mode_depth` (65 536 frames, about 2 MiB): a push past it is
   an error, so an input made only of openers cannot grow the stack without end.
 
-Under {doc}`error recovery <errors>` the first becomes a zero-width error token at the end of input;
-the other two stay fatal. The examples `examples/python.hpp` (f-strings in every form with their format specs, brackets and explicit line
+Under {doc}`error recovery <errors>` the first becomes a zero-width error token at the end of input,
+the second an error token of the popping token's bytes, lexing on at the root; the third stays fatal. The examples `examples/python.hpp` (f-strings in every form with their format specs, brackets and explicit line
 joining, thirteen modes), `examples/xml.hpp` (content and tag), `examples/yaml.hpp` (block and flow),
 `examples/matlab.hpp` (nested block comments) and `examples/julia.hpp` (interpolation, nested comments) are
 complete modal grammars.

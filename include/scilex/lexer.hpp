@@ -279,6 +279,17 @@ namespace scilex {
   inline constexpr std::size_t max_mode_depth {65536};
 
   /*!
+   * \brief Whether a rule's \p action pops \p stack while it is at its root: the failure #2 of
+   *        \ref spec_failures, a pop with nothing to leave. Under \ref error_policy::token the lexer emits the
+   *        token's bytes as one \ref scilex::error_token instead of applying the transition.
+   */
+  [[nodiscard]] inline bool pops_the_root(const mode_action&        action,
+                                          const std::vector<frame>& stack) noexcept
+  {
+    return action.operation == mode_action::op::pop && stack.size() == 1;
+  }
+
+  /*!
    * \brief Applies rule \p r's mode transition (if any) to \p stack — the per-scan
    *        mode-stack mutation, kept pure so the lexer and the fuzz oracle share it
    *        verbatim.
@@ -290,7 +301,8 @@ namespace scilex {
    * does no name→id map lookup.
    *
    * \throws lex_error On a pop while the stack is at its root (nothing to leave), or a push that would
-   *         take it past \ref max_mode_depth.
+   *         take it past \ref max_mode_depth. Under \ref error_policy::token the lexer does not call it for the
+   *         first (see \ref pops_the_root).
    */
   inline void apply_transition(const rule&         r,
                                position            start,
@@ -592,7 +604,8 @@ namespace scilex {
   enum class error_policy
   {
     raise, //!< Throw a \ref lex_error at the first unmatched byte (the default).
-    //! Recover: emit the maximal unmatched byte run as one \ref scilex::error_token token and resume. The
+    //! Recover: emit the maximal unmatched byte run as one \ref scilex::error_token token and resume; a pop at
+    //! the root mode emits its token's bytes as one too, and stays at the root. The
     //! cost of an error run is the grammar's no-match cost: a first-byte pre-filter skips positions no
     //! rule can begin (usually O(1) per byte), so an unanchored, greedy rule that scans far before
     //! failing is what makes recovery expensive on a long run — prefer a definite leading byte.
@@ -1082,7 +1095,15 @@ namespace scilex {
 
         // Most tokens carry no action: testing it here keeps the out-of-line transition, and the
         // frame it sets up for its throws, off their path.
-        if (rules_[best_idx].action) {
+        if (const std::optional<mode_action>& action {rules_[best_idx].action}; action) {
+          if (errors_ == error_policy::token && pops_the_root(*action, stack)) {
+            // Recovery (error_policy::token) of a pop at the root (#2): the matched bytes, which have a length,
+            // become one error token in this mode, a skip rule's included; the stack stays at the root and
+            // lexing goes on after them.
+            out      = token {scilex::error_token, source.substr(start.offset, best_len), start, mode};
+            previous = scilex::error_token;
+            return scan_status::token;
+          }
           apply_transition(rules_[best_idx], start, stack); // advances, then transitions (#2 on a bad pop)
         }
 
