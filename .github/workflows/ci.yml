@@ -143,8 +143,8 @@ jobs:
           version: '1.11'
       - name: The julia grammar against the tokenizer of Julia's parser, over Julia's stdlib and tests
         run: make -C scilex julia-oracle
-      - name: Shipped-header hygiene and version agreement
-        run: make -C scilex symbol-hygiene version-check
+      - name: Shipped-header hygiene, each header alone, version agreement
+        run: make -C scilex symbol-hygiene headers-alone version-check
 
   # The property oracle, twice: fuzz-check over the fixed adversarial inputs, every example grammar and
   # 400 random grammars, streams included (deterministic, scaling cases included), then a libFuzzer smoke

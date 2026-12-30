@@ -54,7 +54,7 @@ SCIFORGE_LINT ?= ../sciforge/lint
 SCIFORGE_TOOLS ?= ../sciforge/tools
 FORMAT_FILES := $(shell find include tests examples fuzz benchmarks cli -name '*.hpp' -o -name '*.cpp')
 
-.PHONY: all build test python-oracle cpp-oracle xml-oracle css-oracle yaml-oracle julia-oracle oracle-venv sanitize coverage coverage-build coverage-html python-stubtest \
+.PHONY: all build test headers-alone actionlint fuzz-long python-oracle cpp-oracle xml-oracle css-oracle yaml-oracle julia-oracle oracle-venv sanitize coverage coverage-build coverage-html python-stubtest \
         lint misra doc doc-no-coverage doc-check format format-check full-local-gate lint-gate stubtest-gate test-gcc release-bump bench-stamp-check \
         python python-test bench bench-lex bench-fuzz cli example doc-xml docs-venv docs-site docs-site-gate sabotage-help check-sabotage fuzz-check tsan exhaustive-lex check-pins fuzz version-check install install-smoke uninstall install-cli uninstall-cli release clean help
 
@@ -172,6 +172,21 @@ coverage-html:
 symbol-hygiene:
 	@! grep -rnE 'std::hash<|std::unordered_(map|set)<' include/scilex/ \
 	  || { echo "symbol-hygiene: std::hash / std::unordered_* in a shipped header (see design.dox)"; exit 1; }
+
+# Each shipped header compiles alone, under each compiler, with the family's warnings: a header that leans on another
+# for an include of its own fails here, before a user includes it first.
+HEADERS_ALONE_CXX ?= clang++ g++
+ALONE_HEADERS     := $(patsubst include/%,%,$(shell find include/scilex -name '*.hpp' | sort))
+
+headers-alone:
+	@for h in $(ALONE_HEADERS); do for c in $(HEADERS_ALONE_CXX); do \
+	  out=$$(printf '#include <%s>\n' "$$h" | $$c $(CXXSTD) $(STRICT) -fsyntax-only $(INCLUDES) -x c++ - 2>&1) \
+	    || { echo "$$out"; echo "headers-alone: $$h does not compile alone ($$c)"; exit 1; }; \
+	done; done
+	@echo "headers-alone: each of the $(words $(ALONE_HEADERS)) headers compiles alone ($(HEADERS_ALONE_CXX))"
+
+actionlint:
+	actionlint .github/workflows/*.yml
 
 lint:
 	@ls tests/*.cpp tests/tsan/*.cpp | xargs -P $(JOBS) -I{} clang-tidy {} -- $(CXXSTD) $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Ifuzz -Iexamples
@@ -450,6 +465,12 @@ fuzz:
 	$(BUILD)/fuzz/fuzz_lexer -max_total_time=$(FUZZ_TIME) -timeout=10 -max_len=$(FUZZ_MAX_LEN) \
 	    -artifact_prefix=$(BUILD)/fuzz/ $(BUILD)/fuzz/corpus
 
+# The release tier's long fuzzing, fuzz-long.yml's run: the property oracle over 100 000 random grammars from a fresh
+# seed (printed, SEED= replays it), then libFuzzer for FUZZ_LONG_TIME seconds on the kept corpus.
+fuzz-long: fuzz-check
+	$(BUILD)/fuzz/oracle_check $(or $(SEED),$(shell date +%s)) $(or $(ITERATIONS),100000)
+	$(MAKE) --no-print-directory fuzz FUZZ_TIME=$(or $(FUZZ_LONG_TIME),1800)
+
 # Version-consistency gate: pyproject.toml is the single source of truth — `make
 # release` bumps __init__.py from it, CMakeLists.txt derives it. Asserts the three
 # agree and that CMake still DERIVES (no hardcoded literal that could drift) — the
@@ -590,10 +611,11 @@ clean:
 # The verification tiers and the calendar release every SciForge project shares (the sibling checkout's make/).
 # Optional, so a checkout without the sibling (CI pins its own SciForge) still runs every other target.
 SCIFORGE_MAKE    ?= ../sciforge/make
-QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene coverage-gate
-QUALITY_PUSH     := doc-no-coverage doc-check docs-site-gate misra test example python-oracle cpp-oracle xml-oracle \
+QUALITY_COMMIT   := format-check version-check check-pins symbol-hygiene headers-alone coverage-gate
+QUALITY_PUSH     := actionlint doc-no-coverage doc-check docs-site-gate misra test example python-oracle cpp-oracle xml-oracle \
                     css-oracle yaml-oracle julia-oracle fuzz-check exhaustive-lex python-test check-sabotage stubtest-gate \
                     lint-gate test-gcc sanitize tsan
+QUALITY_RELEASE  := fuzz-long
 RELEASE_FILES    := pyproject.toml python/scilex/__init__.py include/scilex/version.hpp docs/site/getting-started.md README.md
 # ci.yml's paths-ignore: a HEAD changed in those paths alone is judged by ci.yml's run before it.
 RELEASE_CI_IGNORED := *.md docs/*

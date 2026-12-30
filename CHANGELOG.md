@@ -74,6 +74,10 @@ fuzz oracle.
   move with it.
 
 ### Development
+- New gates, in the family's tiers (F3, F4): `headers-alone` compiles each shipped header alone under Clang and GCC
+  with the family's warnings (commit tier, and CI), `actionlint` checks the workflows (push tier), and `fuzz-long`
+  runs `fuzz-long.yml`'s campaign locally — 100 000 random grammars from a fresh, printed seed, then libFuzzer for
+  `FUZZ_LONG_TIME` seconds (release tier).
 - `CONTRIBUTING.md` (the siblings, the oracles, the tiers, what a change to the lexer, the binding or a grammar
   brings with it), `CITATION.cff`, `.gitattributes` (LF everywhere, development paths out of `git archive`) and
   `.clangd`, whose compile commands CMake now writes in `build/` (family form F1).
