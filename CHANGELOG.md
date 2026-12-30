@@ -7,49 +7,24 @@ fuzz oracle.
 
 ## Unreleased
 
+A month's first release. The two changes under **Breaking** ask for an edit only where C++ code names the error token
+kind, or a CMake project asks `find_package` for an older month; everything that compiled, ran and caught before still
+does, with more caught by `scilex::error` and `scilex.error`.
+
 ### Breaking
 
 - **The reserved token kind `scilex::error` is now `scilex::error_token`** (C++ only; its value, `INT_MIN + 4`, and
   Python's `scilex.ERROR` do not change). The name `scilex::error` goes to the class every SciLex exception derives
-  from, as in the other libraries of the family (norm Q6), and a constant of that name would hide it: write
+  from, as in the other libraries of the family, and a constant of that name would hide it: write
   `t.kind == scilex::error_token`.
 - **`find_package(scilex <version>)` accepts the requested year and month only** (`SameMinorVersion`, was
-  `SameMajorVersion`; norm Q11): a month's first release may break code (RELEASING.md), so `find_package(scilex 2026.10)`
+  `SameMajorVersion`): a month's first release may break code (RELEASING.md), so `find_package(scilex 2026.10)`
   no longer takes 2026.12, nor does `find_package(scilex 2026)`. Ask for the month you build against. The version file
   is also `ARCH_INDEPENDENT`: a header-only package serves a 32-bit build from a 64-bit host's install.
 
-### Fixed
-- **`import scilex` refuses an extension built from another version** (a stale in-place build) with an `ImportError`
-  that says to rebuild it, where it ran with a binary its Python layer did not match; the extension's `version()` gives
-  the version it was compiled from.
-- **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line
-  are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the key `--`. The Fortran grammar
-  documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/` (S-14).
-- **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
-  "rule N" with no place in the file (S-13).
-- **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"
-  named the position of the mode it replaced (S-12).
-- **Python takes a pattern that holds a NUL**, as C++ does: the binding refused it with "embedded null character" (S-11).
-- **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
-  read-only properties, as they are, where the stubs let a type checker accept an assignment that fails (S-10).
-- **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
-  `layout(tokens, "paren")` took the modes `p`, `a`, `r`, `e`, `n`, and `Lexer`'s `insignificant_modes=` and
-  `dfa_modes=` failed on an "unknown mode 'f'" (S-09).
-- **The CLI refuses what it cannot read.** A misspelt option (`--layot`), a command out of its place and an argument
-  past what the command takes end with status 2 and a message, where they were read as file names or ignored; a
-  directory given as input, an unreadable input and an output that cannot be written (`>/dev/full`, a closed pipe) end
-  with status 1, where it lexed nothing and succeeded (S-07, S-08).
-- **A stream reads what it skips, and an error run, once.** Text fed in pieces that a skip rule took was kept and read
-  again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block scalar: 32 000 comment lines fed one by one
-  took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no longer counts skipped text once decided.
-- **The MATLAB grammar reads `2...` as `2` and a continuation**, where it made `2.`, `.` and `.` of it.
-- **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
-- **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
-  fetched from GitHub. `make release-bump` writes the release's tag into the guide's example, and the README's REAL tag
-  is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both (S-05).
-
 ### Changed
-- **In Python, whatever SciLex raises is a `scilex.error` and the built-in type of its kind** (norm Q6): a refused
+
+- **In Python, whatever SciLex raises is a `scilex.error` and the built-in type of its kind**: a refused
   argument is a `ValueError`, a wrong-typed one a `TypeError`, a kind past an int an `OverflowError`, a stream fed by
   two threads a `RuntimeError`, each of them a `scilex.error` too; `LexError`, `LayoutError` and `GrammarError` are
   also `ValueError`s. A malformed rule (not a sequence, too short, an `in_mode` that is no list), a kind past an int, a
@@ -57,15 +32,15 @@ fuzz oracle.
   `TypeError`, `IndexError`, `OverflowError` or `AttributeError`; they now name the rule or the argument. Only
   `MemoryError`, and `OSError` from reading a grammar file, pass as they are.
 - **Every exception SciLex throws is a `scilex::error`**, the class `core/error.hpp` shares with the family's libraries,
-  and still the standard exception of its kind (norm Q6): `catch (const scilex::error&)` takes them all, and a handler of
+  and still the standard exception of its kind: `catch (const scilex::error&)` takes them all, and a handler of
   the standard type takes what it took. `lex_error`, `layout_error` and `grammar_error` derive from
   `scilex::run_error` (a `std::runtime_error`); a refused argument is a `scilex::argument_error` (a
   `std::invalid_argument`), a stream fed or finished after its end a `scilex::state_error` (a `std::logic_error`). The
   wheel's headers, which `scilex.get_include()` locates, now carry the subdirectory `core/`.
 - **Below C++20 the headers stop with one message**, `SciLex needs C++20 or later`, where a compiler printed a hundred
-  errors (norm Q12), whichever header is included first.
+  errors, whichever header is included first.
 - **Builds with setuptools 77 or later** (was 68): the SPDX `license = "MIT"` and `license-files` of `pyproject.toml`
-  (PEP 639) are refused by older ones (S-06).
+  (PEP 639) are refused by older ones.
 - **Requires real-regex 2026.12.0** (was 2026.10.18): it reads a group under `{0}` as Python does, where it could write
   past its captures. Since 2026.10.19 an anchored match of a pattern with a lookaround no longer leases the search
   DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
@@ -73,7 +48,39 @@ fuzz oracle.
   headers, alternated three times on an M1 Pro). The FetchContent tag, CI's checkouts and the build requirement
   move with it.
 
+### Fixed
+
+- **`import scilex` refuses an extension built from another version** (a stale in-place build) with an `ImportError`
+  that says to rebuild it, where it ran with a binary its Python layer did not match; the extension's `version()` gives
+  the version it was compiled from.
+- **The YAML grammar reads a run of dashes as PyYAML does**: `----`, `-----`, `--` and `-- x` at the start of a line
+  are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the key `--`. The Fortran grammar
+  documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/`.
+- **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
+  "rule N" with no place in the file.
+- **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"
+  named the position of the mode it replaced.
+- **Python takes a pattern that holds a NUL**, as C++ does: the binding refused it with "embedded null character".
+- **The stubs say what the objects do**: `LexError.tokens` is declared, and the fields of `Token` and `Position` are
+  read-only properties, as they are, where the stubs let a type checker accept an assignment that fails.
+- **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
+  `layout(tokens, "paren")` took the modes `p`, `a`, `r`, `e`, `n`, and `Lexer`'s `insignificant_modes=` and
+  `dfa_modes=` failed on an "unknown mode 'f'".
+- **The CLI refuses what it cannot read.** A misspelt option (`--layot`), a command out of its place and an argument
+  past what the command takes end with status 2 and a message, where they were read as file names or ignored; a
+  directory given as input, an unreadable input and an output that cannot be written (`>/dev/full`, a closed pipe) end
+  with status 1, where it lexed nothing and succeeded.
+- **A stream reads what it skips, and an error run, once.** Text fed in pieces that a skip rule took was kept and read
+  again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block scalar: 32 000 comment lines fed one by one
+  took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no longer counts skipped text once decided.
+- **The MATLAB grammar reads `2...` as `2` and a continuation**, where it made `2.`, `.` and `.` of it.
+- **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
+- **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
+  fetched from GitHub. `make release-bump` writes the release's tag into the guide's example, and the README's REAL tag
+  is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both.
+
 ### Development
+
 - SciForge **v2026.12.1** everywhere it is pinned (CMake's `SCIFORGE_TAG`, every workflow; norm Q10), whose
   `coverage-gate` also refuses a missed line that rounds to 100.00 %. `make core-check` (commit tier, and CI) holds
   `include/scilex/core/` to SciForge's `core/` through its `tools/sync_core.py`. The build floor `sciforge-build>=`
