@@ -103,8 +103,8 @@ namespace {
     g.push_back(rule(STR_OPEN, "\"", false, {}, scilex::mode_action {.operation = op::push, .target = "str"}));
     g.push_back(rule(STR_BODY, "[a-z]+", false, {"str"}));
     g.push_back(rule(STR_CLOSE, "\"", false, {"str"}, scilex::mode_action {.operation = op::pop}));
-    pin(g, "a\"bc\"d", {{IDENT, "a"sv}, {STR_OPEN, "\""sv}, {STR_BODY, "bc"sv},
-          {STR_CLOSE, "\""sv}, {IDENT, "d"sv}});               // same byte '"' lexes by mode
+    pin(g, "a\"bc\"d", {{IDENT, "a"sv}, {STR_OPEN, R"(")"sv}, {STR_BODY, "bc"sv},
+          {STR_CLOSE, R"(")"sv}, {IDENT, "d"sv}});               // same byte '"' lexes by mode
   }
 
   // §spec_failures — under error_policy::token, an unmatched run is ONE scilex::error_token token; the lexer
