@@ -216,7 +216,11 @@ lay = scilex.Lexer([(0, r"\s+", True), (1, r"\w+", False), (2, r":", False)])
   and \ref scilex::token_range (`lexer.hpp`).
 - \ref scilex::layout — the opt-in indentation pass, with the reserved kinds
   \ref scilex::newline, \ref scilex::indent and \ref scilex::dedent (`layout.hpp`).
-- Errors carry a position: \ref scilex::lex_error, \ref scilex::layout_error.
+- Errors: every exception SciLex throws is a \ref scilex::error, so one handler takes them all, and also the
+  standard exception that names its kind, so a handler of that type still works (`core/error.hpp`, shared with the
+  family's libraries). \ref scilex::lex_error, \ref scilex::layout_error and \ref scilex::grammar_error are
+  `std::runtime_error`s and carry a position; a refused argument is an \ref scilex::argument_error (a
+  `std::invalid_argument`), a stream fed after its end a \ref scilex::state_error (a `std::logic_error`).
 
 For the performance baseline (honest about where SciLex wins and where it does not: ahead of `re`
 on the benign case measured, linear where `re` explodes on ReDoS, behind flex's generated scanner),

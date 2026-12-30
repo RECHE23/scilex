@@ -65,10 +65,13 @@ class build_py_with_headers(build_py):
         super().run()
         src = os.path.join(HERE, "include", "scilex")
         dst = os.path.join(self.build_lib, "scilex", "include", "scilex")
-        os.makedirs(dst, exist_ok=True)
-        for name in sorted(os.listdir(src)):
-            if name.endswith(".hpp"):
-                shutil.copy2(os.path.join(src, name), os.path.join(dst, name))
+        # The whole tree: core/error.hpp sits one directory down, and every header includes it.
+        for folder, _, names in os.walk(src):
+            target = os.path.join(dst, os.path.relpath(folder, src))
+            os.makedirs(target, exist_ok=True)
+            for name in sorted(names):
+                if name.endswith(".hpp"):
+                    shutil.copy2(os.path.join(folder, name), os.path.join(target, name))
 
 
 class abi3_wheel(bdist_wheel):

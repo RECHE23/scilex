@@ -73,9 +73,10 @@ namespace scilex {
    *        in the line when the cause has one) and why.
    *
    * `what()` reads `origin:line[:column]: cause`, the form compilers and editors recognize, or
-   * `origin: cause` for an error with no line (an unreadable file, a grammar with no rules).
+   * `origin: cause` for an error with no line (an unreadable file, a grammar with no rules). A \ref scilex::error and a
+   * `std::runtime_error`.
    */
-  class grammar_error : public std::runtime_error
+  class grammar_error : public run_error
   {
   public:
 
@@ -90,7 +91,7 @@ namespace scilex {
                   std::size_t        line,
                   std::size_t        column,
                   const std::string& cause)
-      : std::runtime_error(located(origin, line, column, cause)),
+      : run_error(located(origin, line, column, cause)),
         line_(line),
         column_(column),
         cause_(cause)

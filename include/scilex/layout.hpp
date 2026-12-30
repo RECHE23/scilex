@@ -74,15 +74,17 @@ namespace scilex {
 
   /*!
    * \brief Thrown when a line's indentation matches no enclosing level.
+   *
+   * A \ref scilex::error and a `std::runtime_error`.
    */
-  class layout_error : public std::runtime_error
+  class layout_error : public run_error
   {
   public:
 
     //! \brief Builds the error. \param[in] message Cause. \param[in] where Position.
     layout_error(const std::string& message,
                  position           where)
-      : std::runtime_error(message),
+      : run_error(message),
         where_(where)
     {}
 
@@ -137,11 +139,11 @@ namespace scilex {
       {}
 
       //! \brief The indentation of the bytes before \p offset on its line.
-      //! \throws std::invalid_argument When \p offset lies beyond the source.
+      //! \throws argument_error (a std::invalid_argument) When \p offset lies beyond the source.
       [[nodiscard]] indent_measure operator()(std::size_t offset)
       {
         if (offset > source_.size()) {
-          throw std::invalid_argument("scilex::layout: a token's offset lies beyond the source it was given");
+          throw argument_error("scilex::layout: a token's offset lies beyond the source it was given");
         }
         if (offset < at_) { // a token before the last one measured: from the start again
           at_    = 0;
@@ -214,7 +216,7 @@ namespace scilex {
    * \return The layout-aware token sequence (still end-of-input-terminated).
    * \throws layout_error If a line dedents to an indentation that no open block used, or (under
    *         `tab_policy::python`) mixes tabs and spaces so that its level is ambiguous.
-   * \throws std::invalid_argument If a token's offset lies beyond \p source.
+   * \throws argument_error (a std::invalid_argument) If a token's offset lies beyond \p source.
    */
   [[nodiscard]] inline std::vector<token> layout(std::span<const token>   tokens,
                                                  std::string_view         source,

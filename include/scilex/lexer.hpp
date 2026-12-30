@@ -203,9 +203,10 @@ namespace scilex {
   /*!
    * \brief Thrown when no rule matches at a position (a lexical error).
    *
-   * Carries the \ref position of the offending byte so a caller can report it.
+   * Carries the \ref position of the offending byte so a caller can report it. A \ref scilex::error and a
+   * `std::runtime_error`.
    */
-  class lex_error : public std::runtime_error
+  class lex_error : public run_error
   {
   public:
 
@@ -216,7 +217,7 @@ namespace scilex {
      */
     lex_error(const std::string& message,
               position           where)
-      : std::runtime_error(message),
+      : run_error(message),
         where_(where)
     {}
 
@@ -229,7 +230,7 @@ namespace scilex {
     lex_error(const std::string& message,
               position           where,
               std::vector<token> decided)
-      : std::runtime_error(message),
+      : run_error(message),
         where_(where),
         decided_(std::move(decided))
     {}
@@ -661,7 +662,7 @@ namespace scilex {
      *            \ref columns().
      * \param[in] dfa Which modes are tried for DFA acceleration (\ref dfa_policy); the default
      *            tries all of them.
-     * \throws std::invalid_argument If a rule's kind is reserved (\ref end_of_input to \ref scilex::error_token),
+     * \throws argument_error (a std::invalid_argument) If a rule's kind is reserved (\ref end_of_input to \ref scilex::error_token),
      *         a transition rule is malformed (empty pattern or target), or \p insignificant_modes /
      *         \p dfa_modes names an unknown mode.
      */
@@ -815,13 +816,13 @@ namespace scilex {
      *        rules its DFA cannot take (see \ref dfa_modes_active).
      * \param[in] mode A mode the rules use.
      * \return The indices, ascending.
-     * \throws std::invalid_argument If \p mode is not a mode the rules use.
+     * \throws argument_error (a std::invalid_argument) If \p mode is not a mode the rules use.
      */
     [[nodiscard]] std::vector<std::size_t> pike_rules(const std::string& mode) const
     {
       const auto found {mode_id_.find(mode)};
       if (found == mode_id_.end()) {
-        throw std::invalid_argument("pike_rules names an unknown mode: " + mode);
+        throw argument_error("pike_rules names an unknown mode: " + mode);
       }
       std::vector<bool> on_pike(rules_.size(), false); // a rule on Pike in any of the mode's units
       for (const std::size_t u : units_of_mode_[found->second]) {
@@ -853,7 +854,7 @@ namespace scilex {
      * \param[in] source The text \p tok was lexed from; its lexeme must view into it.
      * \param[in] tok    A token this lexer produced from \p source.
      * \return The position after \p tok.
-     * \throws std::invalid_argument If \p tok's lexeme is not the bytes of \p source at its start offset.
+     * \throws argument_error (a std::invalid_argument) If \p tok's lexeme is not the bytes of \p source at its start offset.
      */
     [[nodiscard]] position end_of(std::string_view source,
                                   const token&     tok) const
@@ -863,7 +864,7 @@ namespace scilex {
       }
       if (tok.start.offset > source.size() || tok.lexeme.size() > source.size() - tok.start.offset
           || tok.lexeme.data() != source.data() + tok.start.offset) {
-        throw std::invalid_argument("end_of: the token's lexeme is not a view into the source at its start");
+        throw argument_error("end_of: the token's lexeme is not a view into the source at its start");
       }
       position cursor {tok.start};
       advance(source, cursor, tok.lexeme.size());
@@ -1191,24 +1192,24 @@ namespace scilex {
 
     //! \brief Refuses a rule whose kind is one SciLex reserves: its tokens would read as an end of input,
     //!        a layout token or an error run.
-    //! \throws std::invalid_argument On the first such rule.
+    //! \throws argument_error (a std::invalid_argument) On the first such rule.
     void validate_kinds() const
     {
       for (std::size_t idx {0}; idx < rules_.size(); ++idx) {
         if (rules_[idx].kind <= scilex::error_token) {
-          throw std::invalid_argument("rule " + std::to_string(idx) + ": kind " + std::to_string(rules_[idx].kind)
-                                      + " is reserved (scilex::end_of_input to scilex::error_token)");
+          throw argument_error("rule " + std::to_string(idx) + ": kind " + std::to_string(rules_[idx].kind)
+                               + " is reserved (scilex::end_of_input to scilex::error_token)");
         }
         if (rules_[idx].skip && takes_part(rules_[idx])) {
-          throw std::invalid_argument("rule " + std::to_string(idx)
-                                      + ": a skip rule emits no token, so it takes no part in the indentation");
+          throw argument_error("rule " + std::to_string(idx)
+                               + ": a skip rule emits no token, so it takes no part in the indentation");
         }
       }
     }
 
     //! \brief Fail-fast transition checks: a transition rule must consume input, and
     //!        a push/set target must be a defined, non-empty mode.
-    //! \throws std::invalid_argument on a violation.
+    //! \throws argument_error (a std::invalid_argument) on a violation.
     void validate_transitions() const
     {
       for (const rule& candidate : rules_) {
@@ -1216,12 +1217,12 @@ namespace scilex {
           continue;
         }
         if (candidate.pattern.pattern().empty()) {
-          throw std::invalid_argument("a transition rule must consume input (empty pattern)");
+          throw argument_error("a transition rule must consume input (empty pattern)");
         }
         if (candidate.action->operation != mode_action::op::pop
             && mode_is_empty(mode_id_.at(candidate.action->target))) {
-          throw std::invalid_argument("a transition targets the empty mode '"
-                                      + candidate.action->target + "' (no rule is active in it)");
+          throw argument_error("a transition targets the empty mode '"
+                               + candidate.action->target + "' (no rule is active in it)");
         }
       }
     }
@@ -1277,7 +1278,7 @@ namespace scilex {
      *        which of the mode's predicated rules they allow, and each group is a unit with its own dispatch
      *        (and DFA). Past the start of a line, the group of a kind no predicate names keeps the mode's id;
      *        the others take ids past the modes'. A mode with no predicated rule is one unit, its own.
-     * \throws std::invalid_argument On a rule with both `after` and `not_after`.
+     * \throws argument_error (a std::invalid_argument) On a rule with both `after` and `not_after`.
      */
     void build_units()
     {
@@ -1288,7 +1289,7 @@ namespace scilex {
       line_start_.assign(modes, {});
       for (std::size_t idx {0}; idx < rules_.size(); ++idx) {
         if (!rules_[idx].after.empty() && !rules_[idx].not_after.empty()) {
-          throw std::invalid_argument("rule " + std::to_string(idx) + ": a rule has after or not_after, not both");
+          throw argument_error("rule " + std::to_string(idx) + ": a rule has after or not_after, not both");
         }
       }
       const auto allowed {[this](std::size_t idx, int previous, bool line_start) {
@@ -1405,7 +1406,7 @@ namespace scilex {
       for (const std::string& name : insignificant_modes) {
         const auto found {mode_id_.find(name)};
         if (found == mode_id_.end()) {
-          throw std::invalid_argument("insignificant_modes names an unknown mode: " + name);
+          throw argument_error("insignificant_modes names an unknown mode: " + name);
         }
         mode_significant_[found->second] = false;
       }
@@ -1829,7 +1830,7 @@ namespace scilex {
     //! \param[in] dfa_modes The named modes. The build-time decision always runs; its
     //!            outcome is observable via \ref dfa_modes_active.
     //! \param[in] policy    Whether every mode is tried or only \p dfa_modes.
-    //! \throws std::invalid_argument If \p dfa_modes names an unknown mode.
+    //! \throws argument_error (a std::invalid_argument) If \p dfa_modes names an unknown mode.
     void build_dfa_modes(const std::vector<std::string>& dfa_modes,
                          dfa_policy                      policy)
     {
@@ -1838,7 +1839,7 @@ namespace scilex {
       for (const std::string& name : dfa_modes) {
         const auto found {mode_id_.find(name)};
         if (found == mode_id_.end()) {
-          throw std::invalid_argument("dfa_modes names an unknown mode: " + name);
+          throw argument_error("dfa_modes names an unknown mode: " + name);
         }
         tried.push_back(found->second);
       }
@@ -2098,12 +2099,12 @@ namespace scilex {
      * \return The tokens, in order; their lexemes are valid until the next call.
      * \throws lex_error Where \ref lexer::tokenize would throw on the whole text, once the text decides it,
      *         carrying the tokens this call decided before it (\ref lex_error::decided).
-     * \throws std::logic_error After \ref finish.
+     * \throws state_error (a std::logic_error) After \ref finish.
      */
     [[nodiscard]] std::vector<token> feed(std::string_view chunk)
     {
       if (finished_) {
-        throw std::logic_error("token_stream::feed after finish");
+        throw state_error("token_stream::feed after finish");
       }
       drop_returned();
       buffer_.append(tail_);
@@ -2118,12 +2119,12 @@ namespace scilex {
      * \return The tokens, in order; their lexemes are valid until the stream is destroyed.
      * \throws lex_error Where \ref lexer::tokenize would throw on the whole text, carrying the tokens this
      *         call decided before it (\ref lex_error::decided).
-     * \throws std::logic_error When called twice.
+     * \throws state_error (a std::logic_error) When called twice.
      */
     [[nodiscard]] std::vector<token> finish()
     {
       if (finished_) {
-        throw std::logic_error("token_stream::finish called twice");
+        throw state_error("token_stream::finish called twice");
       }
       drop_returned();
       buffer_.append(tail_);

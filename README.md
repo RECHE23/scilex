@@ -75,7 +75,9 @@ for (const scilex::token& tok : lexer.scan("if x + 42")) {
 }
 ```
 
-See [`docs/design.dox`](docs/design.dox) for the complete C++ API (`lexer`, `token`, `position`, `layout`, `lex_error`).
+See [`docs/design.dox`](docs/design.dox) for the complete C++ API (`lexer`, `token`, `position`, `layout`, `lex_error`). Every exception SciLex throws is a
+`scilex::error` and the standard exception of its kind: `catch (const scilex::error&)` takes them all, and
+`catch (const std::invalid_argument&)` still takes a refused argument.
 
 ## Python binding
 

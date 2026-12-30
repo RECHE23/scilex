@@ -42,6 +42,12 @@ fuzz oracle.
   is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both (S-05).
 
 ### Changed
+- **Every exception SciLex throws is a `scilex::error`**, the class `core/error.hpp` shares with the family's libraries,
+  and still the standard exception of its kind (norm Q6): `catch (const scilex::error&)` takes them all, and a handler of
+  the standard type takes what it took. `lex_error`, `layout_error` and `grammar_error` derive from
+  `scilex::run_error` (a `std::runtime_error`); a refused argument is a `scilex::argument_error` (a
+  `std::invalid_argument`), a stream fed or finished after its end a `scilex::state_error` (a `std::logic_error`). The
+  wheel's headers, which `scilex.get_include()` locates, now carry the subdirectory `core/`.
 - **Below C++20 the headers stop with one message**, `SciLex needs C++20 or later`, where a compiler printed a hundred
   errors (norm Q12), whichever header is included first.
 - **Builds with setuptools 77 or later** (was 68): the SPDX `license = "MIT"` and `license-files` of `pyproject.toml`

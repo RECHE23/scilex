@@ -61,6 +61,8 @@ class PackagingTests(unittest.TestCase):
     def test_get_include_locates_headers(self):
         include = scilex.get_include()
         self.assertTrue(os.path.isfile(os.path.join(include, "scilex", "scilex.hpp")))
+        # Every header the umbrella reaches is there, the subdirectories' too (core/error.hpp).
+        self.assertTrue(os.path.isfile(os.path.join(include, "scilex", "core", "error.hpp")))
 
     def test_get_config(self):
         config = scilex.get_config()
