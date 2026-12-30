@@ -40,6 +40,8 @@ ifeq ($(FETCH),1)
 CMAKE_REAL += -DSCILEX_FETCH_DEPS=ON
 endif
 CXXSTD       := -std=c++20
+# The family's warnings (norm Q16), the test build's in CMakeLists.txt: every C++ program built here is held to them.
+STRICT ?= -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Werror
 # REAL is a dependency: include it as a system header so the linters analyze
 # SciLex's own code only (REAL passes its own gates).
 INCLUDES     := -Iinclude -isystem $(REAL_INCLUDE)
@@ -261,7 +263,7 @@ python-stubtest: python
 # steady state. Standalone (no Python build); informational, never gated.
 bench-lex:
 	@mkdir -p $(BUILD)/benchmarks
-	c++ $(CXXSTD) -O2 -Wall -Wextra -Wpedantic -Werror $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Iexamples benchmarks/bench_lex.cpp -o $(BUILD)/benchmarks/bench_lex
+	c++ $(CXXSTD) -O2 $(STRICT) $(INCLUDES) -I$(SCIFORGE_INCLUDE) -Iexamples benchmarks/bench_lex.cpp -o $(BUILD)/benchmarks/bench_lex
 	$(PYRUN) benchmarks/bench_lex.py $(BUILD)/benchmarks/bench_lex
 
 # Drawn lexers against re: random rule sets and inputs, answers checked against the longest match first, the
@@ -282,7 +284,7 @@ bench: bench-lex python
 # Compiled under -Werror.
 cli:
 	@mkdir -p $(BUILD)/bin
-	c++ $(CXXSTD) -O2 -Wall -Wextra -Wpedantic -Werror $(INCLUDES) -Iexamples cli/scilex.cpp -o $(BUILD)/bin/scilex
+	c++ $(CXXSTD) -O2 $(STRICT) $(INCLUDES) -Iexamples cli/scilex.cpp -o $(BUILD)/bin/scilex
 	@echo "cli: built $(BUILD)/bin/scilex"
 
 # The example gate: build the CLI, then run every grammar's self-check through
@@ -307,7 +309,7 @@ example: cli
 	 printf '%s\n' "$$out" | grep -qE '^(INDENT|DEDENT)' \
 	  && { echo "FAIL: --errors=token dropped the yaml grammar's insignificant flow mode: $$out"; exit 1; } \
 	  || echo "  --errors=token keeps an example grammar's layout policy (a multi-line flow adds no INDENT)"
-	@c++ $(CXXSTD) -O2 -Wall -Wextra -Wpedantic -Werror $(INCLUDES) examples/cpp/quickstart.cpp -o $(BUILD)/bin/quickstart
+	@c++ $(CXXSTD) -O2 $(STRICT) $(INCLUDES) examples/cpp/quickstart.cpp -o $(BUILD)/bin/quickstart
 	@out="$$($(BUILD)/bin/quickstart)"; test "$$out" = "$$(printf '1 if\n2 x\n4 +\n3 42')" \
 	  && echo "  the README quickstart compiles and lexes 'if x + 42' into its four tokens" \
 	  || { echo "FAIL: examples/cpp/quickstart.cpp printed: $$out"; exit 1; }
@@ -400,7 +402,7 @@ julia-oracle: cli
 
 fuzz-check:
 	@mkdir -p $(BUILD)/fuzz
-	c++ $(CXXSTD) -O2 -Wall -Wextra -Wpedantic -Werror $(INCLUDES) -Iexamples -Ifuzz fuzz/oracle_check.cpp -o $(BUILD)/fuzz/oracle_check
+	c++ $(CXXSTD) -O2 $(STRICT) $(INCLUDES) -Iexamples -Ifuzz fuzz/oracle_check.cpp -o $(BUILD)/fuzz/oracle_check
 	@$(BUILD)/fuzz/oracle_check
 
 # ThreadSanitizer: one const lexer shared by eight threads, every thread's first scan released at once on
@@ -409,7 +411,7 @@ fuzz-check:
 TSAN_CXX ?= clang++
 tsan:
 	@mkdir -p $(BUILD)
-	$(TSAN_CXX) $(CXXSTD) -O1 -g -fsanitize=thread -Wall -Wextra -Werror $(INCLUDES) -Iexamples tests/tsan/tsan_lexer.cpp -o $(BUILD)/tsan_lexer
+	$(TSAN_CXX) $(CXXSTD) -O1 -g -fsanitize=thread $(STRICT) $(INCLUDES) -Iexamples tests/tsan/tsan_lexer.cpp -o $(BUILD)/tsan_lexer
 	@# TSan cannot map its shadow memory under the high-entropy ASLR of recent Linux kernels: run without it there.
 	@if command -v setarch >/dev/null 2>&1; then setarch $$(uname -m) -R $(BUILD)/tsan_lexer; else $(BUILD)/tsan_lexer; fi
 
@@ -421,7 +423,7 @@ EL_N ?= 6
 exhaustive-lex:
 	@mkdir -p $(BUILD)/fuzz
 	@$(PYRUN) -c "from sciforge.corpus.exhaustive import enumerate_inputs as I; open('$(BUILD)/fuzz/el_inps.txt','w').write(chr(10).join(I($(EL_N))))"
-	c++ $(CXXSTD) -O2 -Wall -Wextra -Wpedantic -Werror $(INCLUDES) -Iexamples -Ifuzz fuzz/exhaustive_lex.cpp -o $(BUILD)/fuzz/exhaustive_lex
+	c++ $(CXXSTD) -O2 $(STRICT) $(INCLUDES) -Iexamples -Ifuzz fuzz/exhaustive_lex.cpp -o $(BUILD)/fuzz/exhaustive_lex
 	@$(BUILD)/fuzz/exhaustive_lex $(BUILD)/fuzz/el_inps.txt
 
 # Continuous, coverage-guided fuzzing carrying the property oracle (fuzz/reference.hpp):

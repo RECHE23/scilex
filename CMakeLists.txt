@@ -183,10 +183,10 @@ if(MSVC)
     target_compile_options(scilex_tests_bin PRIVATE /W4 /WX /Zc:__cplusplus /EHsc /utf-8)
 else()
     # -Wshadow is MSVC /W4's C4456/C4457/C4459 (a name hiding a local, a parameter or a global), and
-    # -Wconversion -Wfloat-conversion its C4244/C4267 (a conversion that may lose data), which a POSIX-only
-    # local gate would otherwise first see in CI.
+    # -Wconversion -Wfloat-conversion -Wsign-conversion its C4244/C4267/C4245 (a conversion that may lose data or
+    # its sign), which a POSIX-only local gate would otherwise first see in CI. GCC's -Wconversion leaves the sign out.
     target_compile_options(scilex_tests_bin PRIVATE
-        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wfloat-conversion -Werror)
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wfloat-conversion -Wsign-conversion -Werror)
 endif()
 
 if(SCILEX_SANITIZE)

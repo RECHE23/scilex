@@ -47,6 +47,8 @@ fuzz oracle.
   move with it.
 
 ### Development
+- The tests and every C++ program the Makefile builds compile with the family's warnings, `-Wshadow -Wconversion
+  -Wsign-conversion` included, as errors (norm Q16); the code needed no change.
 - Every workflow is read-only by default; `docs.yml`'s Pages and OIDC rights move to the job that deploys (norm Q15).
 - The documentation says what the code does (S-17): a stream's `feed` and `finish` release the GIL past 4 KB
   (the README said they held it); `make install-cli` installs the CLI (`make install` is `pip install .`); the CLI's
