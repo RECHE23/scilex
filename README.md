@@ -18,7 +18,7 @@ every header).
 SciLex is in beta: its engine, thirteen example grammars, the Python binding and the CLI are written, tested at
 100 % coverage on every dimension, fuzzed, and held to the reference lexers of their languages. Releases carry
 calendar versions and are published to PyPI as `scilex`; a change that can break code waits for a month's first
-release. [RELEASING.md](RELEASING.md) says which part of the API is stable and which is still experimental (text
+release. [RELEASING.md](https://github.com/RECHE23/scilex/blob/main/RELEASING.md) says which part of the API is stable and which is still experimental (text
 fed in pieces, the `.lex` format and the CLI's options, Layout Level B, the context predicates), and keeps the
 correctness record.
 
@@ -164,7 +164,7 @@ left by the next one:
   per-rule path may scan far past the token that wins, so a grammar with such a rule is quadratic in the worst
   case: `a*b` and `a` kept on Pike quadruple per doubling of `aaa…`, while on the DFA they lex 256 KiB in 8.8 ms and
   double with the input (2026-09-24, arm64). `pike_rules(mode)` names those rules;
-  [docs/spec.dox](docs/spec.dox) states the bound, and [SECURITY.md](SECURITY.md) the threat model.
+  [docs/spec.dox](docs/spec.dox) states the bound, and [SECURITY.md](https://github.com/RECHE23/scilex/blob/main/SECURITY.md) the threat model.
 - **The DFA never changes a token.** Whether a rule joins its mode's DFA is decided exactly (`real::dfa_faithful`),
   not sampled; the token stream and the layout are byte for byte the per-rule path's.
 - **The example grammars are held to their languages' own lexers**: CPython's `tokenize` over the standard library,
@@ -209,11 +209,11 @@ on a ReDoS pattern SciLex stays linear while `re` explodes. flex, a code generat
 - [The API reference](https://reche23.github.io/scilex/api/) (Doxygen, with the coverage report), whose guided tour,
   [docs/design.dox](docs/design.dox), follows text from bytes to tokens, and whose specification,
   [docs/spec.dox](docs/spec.dox), says what a token is, which rule wins, what an error carries and what a scan costs.
-- [BENCHMARKS.md](BENCHMARKS.md), [SECURITY.md](SECURITY.md), [MISRA.md](MISRA.md).
+- [BENCHMARKS.md](BENCHMARKS.md), [SECURITY.md](https://github.com/RECHE23/scilex/blob/main/SECURITY.md), [MISRA.md](https://github.com/RECHE23/scilex/blob/main/MISRA.md).
 
 ## Development
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to build beside REAL and SciForge, install the oracles, and what a change
+[CONTRIBUTING.md](https://github.com/RECHE23/scilex/blob/main/CONTRIBUTING.md) says how to build beside REAL and SciForge, install the oracles, and what a change
 brings with it. From the repository:
 
 ```bash
@@ -234,7 +234,7 @@ make sabotage-help    # the sabotage harness: break one thing, run one check, pu
 
 ## Changes
 
-[CHANGELOG.md](CHANGELOG.md) says what each release adds, changes and fixes, its breaking changes first.
+[CHANGELOG.md](https://github.com/RECHE23/scilex/blob/main/CHANGELOG.md) says what each release adds, changes and fixes, its breaking changes first.
 `make release` cuts the next calendar version `YYYY.M.PATCH` (the patch resets each month; PEP 440 drops leading
 zeros); the pushed tag builds the wheels, the sdist and the API-reference tarball, publishes them through Trusted
 Publishing with a GitHub Release, and `docs.yml` deploys the reference to GitHub Pages.
