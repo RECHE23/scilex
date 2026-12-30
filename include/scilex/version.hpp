@@ -8,6 +8,11 @@
 #ifndef SCILEX_VERSION_HPP
 #define SCILEX_VERSION_HPP
 
+// One clear message below C++20, where the headers would otherwise fail on a hundred lines.
+#if defined(_MSVC_LANG) ? _MSVC_LANG < 202002L : __cplusplus < 202002L
+#error "SciLex needs C++20 or later (-std=c++20, /std:c++20)"
+#endif
+
 // Preprocessor macros, not constants: a consumer branches on `#if SCILEX_VERSION_MAJOR >= …`, and the
 // string is built by stringization, which only the preprocessor does.
 // `make release` rewrites these three lines whole, so their documentation must sit above them.
