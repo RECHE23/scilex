@@ -16,6 +16,48 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REAL_REPO = "RECHE23/real-regex"
+UNREAD_REAL_RE = re.compile(
+    r"reche23/real-regex"
+    r"|github\.com/[^\s'\"]*/real-regex\b"
+    r"|(?:git\s+clone|gh\s+repo\s+clone)\b.*\breal-regex\b"
+    r"|(?:repository|'repository'|\"repository\"|'repo'|\"repo\")\s*:.*\breal-regex\b",
+    re.I,
+)
+
+
+def is_real_repo(value: object) -> bool:
+    """Return whether `value` names RECHE23/real-regex (GitHub repository names ignore case)."""
+    return isinstance(value, str) and value.lower() == REAL_REPO.lower()
+
+
+def strip_yaml_comment(line: str) -> str:
+    """Drop an unquoted YAML `#` comment (at column 0 or preceded by whitespace)."""
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if in_single:
+            if ch == "'":
+                if i + 1 < len(line) and line[i + 1] == "'":
+                    i += 2
+                    continue
+                in_single = False
+        elif in_double:
+            if ch == "\\" and i + 1 < len(line):
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+        else:
+            if ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+                return line[:i]
+        i += 1
+    return line
 
 
 def unquote_yaml_scalar(raw: str) -> str:
@@ -70,34 +112,44 @@ def check_workflow(name: str, content: str, tag: str) -> tuple[int, list[str]]:
     lines = content.splitlines()
     for idx, line in enumerate(lines):
         number = idx + 1
-        if line.lstrip().startswith("#"):
+        code = strip_yaml_comment(line)
+        if not code.strip():
             continue
-        deps_match = re.match(r"^\s*deps:\s*(.+?)\s*$", line)
-        if deps_match:
+        handled_real = False
+        deps_match = re.match(r"^\s*(?:deps|'deps'|\"deps\")\s*:\s*(.+?)\s*$", code)
+        if deps_match and not re.match(r"^[|>][-+]?[0-9]*$", deps_match.group(1).strip()):
             try:
                 entries = parse_deps(deps_match.group(1))
             except (ValueError, json.JSONDecodeError):
+                handled_real = True
                 sites += 1
                 bad.append(f"{name}:{number}: invalid deps JSON")
                 continue
             for entry in entries:
                 if not isinstance(entry, dict):
+                    handled_real = True
                     sites += 1
                     bad.append(f"{name}:{number}: invalid deps entry")
-                elif entry.get("repo") == REAL_REPO:
+                elif is_real_repo(entry.get("repo")):
+                    handled_real = True
                     sites += 1
                     ref = entry.get("ref")
                     if not isinstance(ref, str) or not ref:
                         bad.append(f"{name}:{number}: deps entry has no ref (REAL's default branch)")
                     elif ref != tag:
                         bad.append(f"{name}:{number}: deps ref {ref}")
-        repo_match = re.match(r"^(\s*)repository:\s*(.+?)\s*$", line)
+                elif UNREAD_REAL_RE.search(json.dumps(entry)):
+                    handled_real = True
+                    sites += 1
+                    bad.append(f"{name}:{number}: unsupported REAL deps entry")
+        repo_match = re.match(r"^(\s*)(?:repository|'repository'|\"repository\")\s*:\s*(.+?)\s*$", code)
         if repo_match:
             try:
                 repo = unquote_yaml_scalar(repo_match.group(2))
             except ValueError:
                 repo = ""
-            if repo == REAL_REPO:
+            if is_real_repo(repo):
+                handled_real = True
                 sites += 1
                 indent = len(repo_match.group(1))
                 start = idx
@@ -122,7 +174,7 @@ def check_workflow(name: str, content: str, tag: str) -> tuple[int, list[str]]:
                 for sibling in lines[start:end]:
                     if len(sibling) - len(sibling.lstrip()) != indent:
                         continue
-                    ref_match = re.match(r"^\s*ref:\s*(.*)$", sibling)
+                    ref_match = re.match(r"^\s*(?:ref|'ref'|\"ref\")\s*:\s*(.*)$", strip_yaml_comment(sibling))
                     if ref_match:
                         try:
                             refs.append(unquote_yaml_scalar(ref_match.group(1)))
@@ -132,6 +184,9 @@ def check_workflow(name: str, content: str, tag: str) -> tuple[int, list[str]]:
                     bad.append(f"{name}:{number}: no ref (REAL's default branch)")
                 elif refs[0] != tag:
                     bad.append(f"{name}:{number}: ref {refs[0]}")
+        if not handled_real and UNREAD_REAL_RE.search(code):
+            sites += 1
+            bad.append(f"{name}:{number}: unsupported REAL checkout form")
     return sites, bad
 
 
@@ -155,6 +210,7 @@ def self_test() -> int:
         "        with:\n"
         "          ref: v2026.12.0\n"
         "          repository: 'RECHE23/real-regex'\n"
+        "          path: real-regex # checkout of RECHE23/real-regex\n"
     )
     cases = (
         ("pinned deps in either key order and quoted repositories pass", good, 4, False),
@@ -192,6 +248,70 @@ def self_test() -> int:
             "single-quoted repository with wrong ref is refused",
             "      - uses: actions/checkout@v6\n        with:\n          repository: 'RECHE23/real-regex'\n"
             "          ref: main\n",
+            1,
+            True,
+        ),
+        (
+            "lowercase repository and deps names are seen when pinned",
+            "jobs:\n  a:\n    with:\n"
+            '      deps: \'[{"repo":"reche23/real-regex","path":"real-regex","ref":"v2026.12.0"}]\'\n'
+            "  b:\n    steps:\n      - uses: actions/checkout@v6\n        with:\n"
+            "          repository: reche23/real-regex\n          ref: v2026.12.0\n",
+            2,
+            False,
+        ),
+        (
+            "lowercase repository without ref is refused",
+            "      - uses: actions/checkout@v6\n        with:\n          repository: reche23/real-regex\n",
+            1,
+            True,
+        ),
+        (
+            "lowercase deps entry without ref is refused",
+            '    with:\n      deps: \'[{"repo":"reche23/real-regex","path":"real-regex"}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "flow-mapping with: {repository: ...} on one line is refused",
+            "      - uses: actions/checkout@v6\n        with: {repository: RECHE23/real-regex}\n",
+            1,
+            True,
+        ),
+        (
+            "flow-mapping with: {deps: ...} on one line is refused",
+            '    with: {deps: \'[{"repo":"RECHE23/real-regex","path":"real-regex"}]\'}\n',
+            1,
+            True,
+        ),
+        (
+            "deps: with its value on the next line is refused",
+            "    with:\n      deps:\n"
+            '        \'[{"repo":"RECHE23/real-regex","path":"real-regex"}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "repository : with a space before the colon and no ref is refused",
+            "      - uses: actions/checkout@v6\n        with:\n          repository : RECHE23/real-regex\n",
+            1,
+            True,
+        ),
+        (
+            "quoted repository key without ref is refused",
+            '      - uses: actions/checkout@v6\n        with:\n          "repository": RECHE23/real-regex\n',
+            1,
+            True,
+        ),
+        (
+            "quoted deps key without ref is refused",
+            '    with:\n      \'deps\': \'[{"repo":"RECHE23/real-regex","path":"real-regex"}]\'\n',
+            1,
+            True,
+        ),
+        (
+            "git clone of REAL in a run: step is refused",
+            "      - run: git clone https://github.com/RECHE23/real-regex\n",
             1,
             True,
         ),
