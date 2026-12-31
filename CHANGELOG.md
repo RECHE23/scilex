@@ -70,15 +70,15 @@ by `scilex::error` and `scilex.error`.
 - **`import scilex` refuses an extension built from another version** (a stale in-place build) with an `ImportError`
   that says to rebuild it, where it ran with a binary its Python layer did not match; the extension's `version()` gives
   the version it was compiled from.
-- **The YAML grammar reads runs of dashes as PyYAML does, apart from `-: y` and `---: y`**: `----`, `-----`, `--` and
-  `-- x` at the start of a line are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the
-  key `--` (at the start of a line, `-: y` stays an entry and `---: y` a document marker; indented or after `- `,
-  `-: y` is one scalar instead of the key `-`, keeping every rule on the DFA). The Fortran grammar
+- **Wrong answer:** the YAML grammar reads runs of dashes as PyYAML does, apart from `-: y` and `---: y`: `----`,
+  `-----`, `--` and `-- x` at the start of a line are plain scalars, where `----` was the marker `---` and an entry,
+  and `--: y` is the key `--` (at the start of a line, `-: y` stays an entry and `---: y` a document marker; indented
+  or after `- `, `-: y` is one scalar instead of the key `-`, keeping every rule on the DFA). The Fortran grammar
   documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/`.
 - **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
   "rule N" with no place in the file.
-- **A mode entered by `set` is reported where the `set` was**: "unterminated mode" and "no rule matches in mode"
-  named the position of the mode it replaced.
+- **Wrong answer:** a mode entered by `set` is reported where the `set` was: "unterminated mode" (its position and
+  message) and "no rule matches in mode" named the position of the mode it replaced.
 - **Python takes a pattern or a mode name that holds a NUL**, as C++ does: the binding refused a pattern with
   "embedded null character", and an action's target mode with "action must be None or a tuple". A NUL in a mode name is
   now written as `\x00` in error messages instead of truncating `what()` at the NUL.
@@ -91,11 +91,13 @@ by `scilex::error` and `scilex.error`.
   past what the command takes end with status 2 and a message, where they were read as file names or ignored; a
   directory given as input, an unreadable input and an output that cannot be written (`>/dev/full`, a closed pipe) end
   with status 1, where it lexed nothing and succeeded.
-- **A stream reads what it skips, and an error run, once.** Text fed in pieces that a skip rule took was kept and read
-  again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block scalar: 32 000 comment lines fed one by one
-  took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no longer counts skipped text once decided.
-- **The MATLAB grammar reads `2...` as `2` and a continuation**, where it made `2.`, `.` and `.` of it.
-- **The Python grammar ends the statement before a line that holds only a `\`**: the lines around it were one.
+- **Broken guarantee:** a stream reads what it skips, and an error run, once. Text fed in pieces that a skip rule took
+  was kept and read again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block
+  scalar: 32 000 comment lines fed one by one took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no
+  longer counts skipped text once decided.
+- **Wrong answer:** the MATLAB grammar reads `2...` as `2` and a continuation, where it made `2.`, `.` and `.` of it.
+- **Wrong answer:** the Python grammar ends the statement before a line that holds only a `\`: the lines around it were
+  one.
 - **The documented CMake example configures**: with `SCILEX_FETCH_DEPS` and no checkout of REAL beside SciLex, REAL is
   fetched from GitHub. `make release-bump` writes the release's tag into the guide's example, and the README's REAL tag
   is CMake's own (it named REAL 2026.9.6, which SciLex no longer builds against); `make version-check` holds both, and

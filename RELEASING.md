@@ -60,4 +60,5 @@ one, six weekly long fuzzing campaigns green (`.github/workflows/fuzz-long.yml`)
 
 | Last finding | What | Fixed in |
 | --- | --- | --- |
+| 2026-12-29 | wrong tokens in the MATLAB (`2...` continuation), Python (lone `\` line) and YAML (runs of dashes) grammars; quadratic re-reading and buffer growth on skipped text, error runs and block scalars in a stream; wrong entry position reported for a mode entered by `set` | 2027.1.0 |
 | 2026-10-14 | wrong tokens in the YAML grammar and its layout (document markers past a line's start, a flow scalar over a line break, an indented first token, an anchor ended by `:`), a token open at a piece's end read twice in a stream | 2026.10.10 |
