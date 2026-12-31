@@ -13,11 +13,11 @@ or default, an enumerator's value, a different token stream for the same grammar
 otherwise — is listed under a **Breaking** heading of its release's CHANGELOG entry and held for the first release
 of a month (`YYYY.M.0`), so that the patch releases within a month only add and fix. Raising the floor of REAL
 (`real-regex>=`) is not breaking by itself; it is noted under **Changed** with what the newer REAL fixes. The installed
-CMake package calls `find_dependency(real <floor>)`, which REAL's `SameMajorVersion` version file holds to that floor's
-calendar year (`<floor>` to the end of `<YYYY>`): when REAL has released a new year, move `CMakeLists.txt`'s
-`SCILEX_REAL_TAG` (with the workflows' checkouts), the README's `-DSCILEX_REAL_TAG` and `pyproject.toml`'s
-`real-regex>=` floor (`make version-check` and `make check-pins` hold them together) before SciLex's release — or cut a
-patch release of SciLex if REAL's new year came out after it — so `find_package(scilex)` accepts the current REAL.
+CMake package calls `find_dependency(real)` without a version and checks `real_VERSION` against that floor, so it
+accepts any REAL from the floor up (later years included, as Python does) and refuses an older REAL at configure time.
+Nothing is due when REAL starts a new year; the floor (`CMakeLists.txt`'s `SCILEX_REAL_TAG`, the workflows' checkouts,
+the README's `-DSCILEX_REAL_TAG`, and `pyproject.toml`'s `real-regex>=`, held together by `make version-check` and
+`make check-pins`) moves only when SciLex needs something newer.
 
 ## Release cadence
 

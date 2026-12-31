@@ -567,11 +567,22 @@ install-smoke:
 	 $(CMAKE) -S cmake/smoke -B "$$work/b" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null; \
 	 $(CMAKE) --build "$$work/b" >/dev/null; \
 	 (cd "$$work/b" && $(CTEST) --output-on-failure); \
-	 sed -i.bak -E 's/set\(PACKAGE_VERSION "[^"]*"\)/set(PACKAGE_VERSION "2026.10.18")/' "$$pfx/lib/cmake/real/realConfigVersion.cmake"; \
-	 if $(CMAKE) -S cmake/smoke -B "$$work/old-real" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null 2>&1; then \
+	 verfile="$$pfx/lib/cmake/real/realConfigVersion.cmake"; \
+	 real_ver=$$(sed -nE 's/^set\(PACKAGE_VERSION "([^"]*)"\)/\1/p' "$$verfile"); \
+	 floor=$$(sed -nE 's/^set\(SCILEX_REAL_TAG "v([0-9][0-9.]*)".*/\1/p' CMakeLists.txt); \
+	 cp "$$verfile" "$$verfile.orig"; \
+	 sed "s/\"$$real_ver\"/\"2026.10.18\"/g" "$$verfile.orig" > "$$verfile"; \
+	 if out=$$($(CMAKE) -S cmake/smoke -B "$$work/old-real" -DCMAKE_PREFIX_PATH="$$pfx" 2>&1); then \
 	   echo "install-smoke: FAIL — find_package(scilex) accepted an older REAL (2026.10.18) at configure time"; exit 1; \
+	 else \
+	   printf '%s\n' "$$out" | grep -qF '2026.10.18' && printf '%s\n' "$$out" | grep -qF "$$floor" \
+	     || { printf '%s\n' "$$out"; echo "install-smoke: FAIL — refusal did not name both 2026.10.18 and $$floor"; exit 1; }; \
 	 fi; \
-	 echo "install-smoke: OK (find_package(scilex) + transitive real::real from one prefix; older REAL refused)"
+	 sed "s/\"$$real_ver\"/\"2027.1.0\"/g" "$$verfile.orig" > "$$verfile"; \
+	 if ! $(CMAKE) -S cmake/smoke -B "$$work/next-year-real" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null 2>&1; then \
+	   echo "install-smoke: FAIL — find_package(scilex) refused a next-year REAL (2027.1.0) at configure time"; exit 1; \
+	 fi; \
+	 echo "install-smoke: OK (find_package(scilex) + transitive real::real; 2026.10.18 refused, $$real_ver and 2027.1.0 accepted)"
 
 uninstall:
 	$(PYTHON) -m pip uninstall -y scilex
