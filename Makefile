@@ -570,6 +570,7 @@ install-smoke:
 	 verfile="$$pfx/lib/cmake/real/realConfigVersion.cmake"; \
 	 real_ver=$$(sed -nE 's/^set\(PACKAGE_VERSION "([^"]*)"\)/\1/p' "$$verfile"); \
 	 floor=$$(sed -nE 's/^set\(SCILEX_REAL_TAG "v([0-9][0-9.]*)".*/\1/p' CMakeLists.txt); \
+	 next_year="$$(( $${floor%%.*} + 1 )).1.0"; \
 	 cp "$$verfile" "$$verfile.orig"; \
 	 sed "s/\"$$real_ver\"/\"2026.10.18\"/g" "$$verfile.orig" > "$$verfile"; \
 	 if out=$$($(CMAKE) -S cmake/smoke -B "$$work/old-real" -DCMAKE_PREFIX_PATH="$$pfx" 2>&1); then \
@@ -578,11 +579,33 @@ install-smoke:
 	   printf '%s\n' "$$out" | grep -qF '2026.10.18' && printf '%s\n' "$$out" | grep -qF "$$floor" \
 	     || { printf '%s\n' "$$out"; echo "install-smoke: FAIL — refusal did not name both 2026.10.18 and $$floor"; exit 1; }; \
 	 fi; \
-	 sed "s/\"$$real_ver\"/\"2027.1.0\"/g" "$$verfile.orig" > "$$verfile"; \
+	 sed "s/\"$$real_ver\"/\"$$next_year\"/g" "$$verfile.orig" > "$$verfile"; \
 	 if ! $(CMAKE) -S cmake/smoke -B "$$work/next-year-real" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null 2>&1; then \
-	   echo "install-smoke: FAIL — find_package(scilex) refused a next-year REAL (2027.1.0) at configure time"; exit 1; \
+	   echo "install-smoke: FAIL — find_package(scilex) refused a next-year REAL ($$next_year) at configure time"; exit 1; \
 	 fi; \
-	 echo "install-smoke: OK (find_package(scilex) + transitive real::real; 2026.10.18 refused, $$real_ver and 2027.1.0 accepted)"
+	 rm -rf "$$pfx/lib/cmake/real"; \
+	 mkdir -p "$$work/fc-src"; \
+	 cp cmake/smoke/main.cpp "$$work/fc-src/main.cpp"; \
+	 printf '%s\n' \
+	   'cmake_minimum_required(VERSION 3.24)' \
+	   'project(scilex_fc_smoke LANGUAGES CXX)' \
+	   'include(FetchContent)' \
+	   'set(BUILD_TESTING OFF CACHE BOOL "" FORCE)' \
+	   'FetchContent_Declare(real SOURCE_DIR "$${REAL_SRC}" OVERRIDE_FIND_PACKAGE)' \
+	   'find_package(scilex CONFIG REQUIRED)' \
+	   'add_executable(smoke main.cpp)' \
+	   'target_link_libraries(smoke PRIVATE scilex::scilex)' \
+	   'set_target_properties(smoke PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)' \
+	   'enable_testing()' \
+	   'add_test(NAME smoke COMMAND smoke)' \
+	   > "$$work/fc-src/CMakeLists.txt"; \
+	 if ! out=$$($(CMAKE) -S "$$work/fc-src" -B "$$work/fc-build" -DREAL_SRC="$$real_src" -DCMAKE_PREFIX_PATH="$$pfx" 2>&1); then \
+	   printf '%s\n' "$$out"; \
+	   echo "install-smoke: FAIL — find_package(scilex) refused FetchContent OVERRIDE_FIND_PACKAGE REAL"; exit 1; \
+	 fi; \
+	 $(CMAKE) --build "$$work/fc-build" >/dev/null; \
+	 (cd "$$work/fc-build" && $(CTEST) --output-on-failure); \
+	 echo "install-smoke: OK (find_package(scilex) + transitive real::real; 2026.10.18 refused, $$real_ver, $$next_year and FetchContent REAL accepted)"
 
 uninstall:
 	$(PYTHON) -m pip uninstall -y scilex

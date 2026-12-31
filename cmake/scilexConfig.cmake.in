@@ -2,11 +2,13 @@
 
 include(CMakeFindDependencyMacro)
 # SciLex is header-only on top of REAL; a downstream consumer needs REAL's
-# config package on the prefix path, from @SCILEX_REAL_VERSION@ up (any later
-# year included; passing a version to find_dependency would lock to one year
-# through REAL's SameMajorVersion version file).
+# package on the prefix path (or via FetchContent OVERRIDE_FIND_PACKAGE), from
+# @SCILEX_REAL_VERSION@ up (any later year included; passing a version to
+# find_dependency would lock to one year through REAL's SameMajorVersion file).
+# Refuse only when REAL's version is known and below the floor, since a
+# FetchContent OVERRIDE_FIND_PACKAGE provider leaves real_VERSION unset.
 find_dependency(real)
-if(NOT DEFINED real_VERSION OR real_VERSION VERSION_LESS "@SCILEX_REAL_VERSION@")
+if(real_VERSION AND real_VERSION VERSION_LESS "@SCILEX_REAL_VERSION@")
     set(scilex_FOUND FALSE)
     set(scilex_NOT_FOUND_MESSAGE
         "scilex requires real >= @SCILEX_REAL_VERSION@, found ${real_VERSION}")
