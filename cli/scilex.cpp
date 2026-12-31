@@ -27,14 +27,15 @@
  * format. Built-in grammars reuse the `examples/<lang>.hpp` registry, so the
  * showcase languages are defined exactly once.
  */
+#include <array>
 #include <cstddef>
+#include <cstdio>
 #include <filesystem>
-#include <fstream>
 #include <functional>
 #include <iostream>
-#include <sstream>
-#include <stdexcept>
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -208,33 +209,49 @@ namespace {
     }
   }
 
-  //! \brief Reads all of \p in into a string.
-  std::string read_all(std::istream& in)
+  //! \brief Closes a `std::FILE*` on scope exit (stateless deleter avoids GCC `-Wignored-attributes` on `fclose`).
+  struct file_closer
   {
-    std::ostringstream buffer;
-    buffer << in.rdbuf();
-    return buffer.str();
+    void operator()(std::FILE* handle) const noexcept
+    {
+      static_cast<void>(std::fclose(handle));
+    }
+  };
+
+  //! \brief Reads all of \p in into a string, throwing when a read error occurs.
+  std::string read_all(std::FILE*       in,
+                       std::string_view label)
+  {
+    std::string             text;
+    std::array<char, 65536> chunk {};
+    while (true) {
+      const std::size_t got {std::fread(chunk.data(), 1, chunk.size(), in)};
+      text.append(chunk.data(), got);
+      if (got < chunk.size()) {
+        if (std::ferror(in) != 0) {
+          throw std::runtime_error(std::string {label} + ": cannot read input");
+        }
+        return text;
+      }
+    }
   }
 
   //! \brief Reads input: stdin when \p path is empty or "-", else the named file.
   std::string read_input(std::string_view path)
   {
     if (path.empty() || path == "-") {
-      return read_all(std::cin);
+      return read_all(stdin, "standard input");
     }
     std::error_code failed;
     if (std::filesystem::is_directory(std::filesystem::path {path}, failed)) {
       throw std::runtime_error(std::string {path} + ": is a directory, not an input file");
     }
-    std::ifstream file {std::string {path}, std::ios::binary};
+    const std::string                             name {path};
+    const std::unique_ptr<std::FILE, file_closer> file {std::fopen(name.c_str(), "rb")};
     if (!file) {
-      throw std::runtime_error(std::string {path} + ": cannot open input file");
+      throw std::runtime_error(name + ": cannot open input file");
     }
-    std::string text {read_all(file)};
-    if (file.bad()) {
-      throw std::runtime_error(std::string {path} + ": cannot read input file");
-    }
-    return text;
+    return read_all(file.get(), path);
   }
 
   //! \brief The most positional arguments \p command takes, itself included.

@@ -373,6 +373,16 @@ example: cli
 	 test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'is a directory, not an input file' \
 	  && echo "  a directory given as input fails rather than lexing as an empty file" \
 	  || { echo "FAIL: a directory as input gave: $$out (exit $$code)"; exit 1; }
+	@out="$$($(BUILD)/bin/scilex --example python - <$(BUILD) 2>&1)"; code=$$?; \
+	 test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'cannot read input' \
+	  && echo "  a directory on standard input fails rather than lexing as an empty file" \
+	  || { echo "FAIL: a directory on stdin gave: $$out (exit $$code)"; exit 1; }
+	@if [ -e /proc/self/mem ]; then \
+	   out="$$($(BUILD)/bin/scilex --example python /proc/self/mem 2>&1)"; code=$$?; \
+	   test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'cannot read input' \
+	    && echo "  a file that opens and fails to read (/proc/self/mem) fails with status 1" \
+	    || { echo "FAIL: reading /proc/self/mem gave: $$out (exit $$code)"; exit 1; }; \
+	 fi
 	@if [ -w /dev/full ]; then \
 	   out="$$($(BUILD)/bin/scilex --example python 2>&1 >/dev/full)"; code=$$?; \
 	   test $$code -eq 1 && printf '%s\n' "$$out" | grep -q 'cannot write the output' \

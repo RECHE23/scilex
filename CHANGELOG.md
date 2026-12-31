@@ -87,11 +87,11 @@ by `scilex::error` and `scilex.error`.
 - **A bare string of mode names is refused with `TypeError`**, as `in_mode` already was: `Layout("paren")` and
   `layout(tokens, "paren")` took the modes `p`, `a`, `r`, `e`, `n`, and `Lexer`'s `insignificant_modes=` and
   `dfa_modes=` failed on an "unknown mode 'f'".
-- **The CLI refuses malformed invocations and unreadable inputs.** A misspelt option (`--layot`), a command out of its
-  place and an argument past what the command takes end with status 2 and a message, where they were read as file names
-  or ignored; an unreadable input ends with status 1.
-- **Wrong answer:** the CLI now ends with status 1 when given a directory as input or when its output cannot be written
-  (`>/dev/full`, a closed pipe), where it exited with status 0 having lexed nothing or lost its output.
+- **The CLI refuses malformed invocations.** A misspelt option (`--layot`), a command out of its place and an argument
+  past what the command takes end with status 2 and a message, where they were read as file names or ignored.
+- **Wrong answer:** the CLI now ends with status 1 when given a directory, an input that cannot be read (including a
+  directory on standard input or a file that fails while reading, such as `/proc/self/mem`), or an output that cannot be
+  written (`>/dev/full`, a closed pipe), where it exited with status 0 having lexed nothing or lost its output.
 - **Broken guarantee:** a stream reads what it skips, and an error run, once. Text fed in pieces that a skip rule took
   was kept and read again at every `feed` until a token came, and so was a run of bytes no rule takes, or a YAML block
   scalar: 32 000 comment lines fed one by one took 18 s and held 128 KB; they take 3 ms and hold a byte. `buffered()` no
