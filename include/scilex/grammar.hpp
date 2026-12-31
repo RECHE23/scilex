@@ -197,7 +197,7 @@ namespace scilex {
     {
       std::string cause {before};
       cause += '\'';
-      cause += word;
+      cause += escape_nul(word);
       cause += '\'';
       cause += after;
       return cause;
@@ -251,10 +251,9 @@ namespace scilex {
     {
       if (name.empty() || name.find(',') != std::string_view::npos) {
         // A comma separates the modes of in=, so no mode can be named with one.
-        std::string cause {name.empty() ? "empty mode name in '" : "a mode name cannot hold a comma: '"};
-        cause += word;
-        cause += '\'';
-        throw grammar_error(origin, line, column, cause);
+        throw grammar_error(origin, line, column,
+                            quoting(name.empty() ? "empty mode name in " : "a mode name cannot hold a comma: ",
+                                    word, ""));
       }
       return name;
     }
@@ -484,7 +483,8 @@ namespace scilex {
         const std::string& target {parsed.rules[site.rule].action->target};
         if (!active_in(target)) {
           throw grammar_error(origin, site.line, site.column,
-                              quoting("no rule is active in mode ", target, " (give one in=") + target + ")");
+                              quoting("no rule is active in mode ", target, " (give one in=")
+                              + escape_nul(target) + ")");
         }
       }
     }
@@ -632,7 +632,8 @@ namespace scilex {
                                                })};
         if (!active) {
           throw grammar_error(origin, site.line, site.column,
-                              quoting("no rule is active in mode ", site.mode, " (give one in=") + site.mode + ")");
+                              quoting("no rule is active in mode ", site.mode, " (give one in=")
+                              + escape_nul(site.mode) + ")");
         }
         parsed.insignificant_modes.push_back(site.mode);
       }

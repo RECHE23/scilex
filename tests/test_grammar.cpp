@@ -310,4 +310,12 @@ namespace {
     EXPECT_EQ(fragment.column(), 1U);
     EXPECT_EQ(fragment.cause(), "a fragment is already named 'F'");
   }
+
+  // A NUL byte in a grammar's mode name is written as \x00 so what() does not stop there.
+  TEST(grammar_escapes_nul_in_mode_error)
+  {
+    const scilex::grammar_error target {refusal(std::string {"A\ta\tpush=m\0a\n", 13})};
+    EXPECT_EQ(target.cause(), R"(no rule is active in mode 'm\x00a' (give one in=m\x00a))");
+    EXPECT(std::string {target.what()}.find(R"(in=m\x00a))") != std::string::npos);
+  }
 } // namespace

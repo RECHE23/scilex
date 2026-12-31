@@ -278,6 +278,30 @@ namespace scilex {
    */
   inline constexpr std::size_t max_mode_depth {65536};
 
+  namespace detail {
+
+    /*!
+     * \brief \p text with each NUL byte written as `\x00`, so `std::exception::what()` (a C string)
+     *        does not stop there.
+     * \param[in] text The text to embed in an error message.
+     * \return The escaped text.
+     */
+    [[nodiscard]] inline std::string escape_nul(std::string_view text)
+    {
+      std::string out;
+      out.reserve(text.size());
+      for (const char ch : text) {
+        if (ch == '\0') {
+          out += R"(\x00)";
+        }
+        else {
+          out += ch;
+        }
+      }
+      return out;
+    }
+  } // namespace detail
+
   /*!
    * \brief Whether a rule's \p action pops \p stack while it is at its root: the failure #2 of
    *        \ref spec_failures, a pop with nothing to leave. Under \ref error_policy::token the lexer emits the
@@ -835,7 +859,7 @@ namespace scilex {
     {
       const auto found {mode_id_.find(mode)};
       if (found == mode_id_.end()) {
-        throw argument_error("pike_rules names an unknown mode: " + mode);
+        throw argument_error("pike_rules names an unknown mode: " + detail::escape_nul(mode));
       }
       std::vector<bool> on_pike(rules_.size(), false); // a rule on Pike in any of the mode's units
       for (const std::size_t u : units_of_mode_[found->second]) {
@@ -1032,7 +1056,7 @@ namespace scilex {
 
         if (!m.have) {
           if (errors_ == error_policy::raise) {
-            throw lex_error("no rule matches in mode '" + mode_names_[mode] + "' (entered at "
+            throw lex_error("no rule matches in mode '" + detail::escape_nul(mode_names_[mode]) + "' (entered at "
                             + position_label(stack.back().entry_pos) + ")", cursor); // #1
           }
           // Recovery (error_policy::token): accumulate the maximal run of bytes that no rule in this
@@ -1076,7 +1100,7 @@ namespace scilex {
           // position). Advancing by 0 would spin forever, so report it as a lexical error — fatal
           // under either policy (recovery cannot make progress here). The shared advance point, so
           // both the Pike and DFA paths are covered.
-          throw lex_error("zero-length match in mode '" + mode_names_[mode]
+          throw lex_error("zero-length match in mode '" + detail::escape_nul(mode_names_[mode])
                           + "' (rule never advances)", cursor); // #4
         }
 
@@ -1121,8 +1145,9 @@ namespace scilex {
       }
       if (stack.size() > 1) {
         if (errors_ == error_policy::raise) {
-          throw lex_error("unterminated mode '" + mode_names_[stack.back().mode_id] + "' (entered at "
-                          + position_label(stack.back().entry_pos) + ")", stack.back().entry_pos); // #3
+          throw lex_error("unterminated mode '" + detail::escape_nul(mode_names_[stack.back().mode_id])
+                          + "' (entered at " + position_label(stack.back().entry_pos) + ")",
+                          stack.back().entry_pos); // #3
         }
         // Recovery (error_policy::token): a mode was still pushed at end of input. Emit one zero-width
         // error token positioned at the EOF (the partial tokens already emitted stay), then unwind to
@@ -1243,7 +1268,7 @@ namespace scilex {
         if (candidate.action->operation != mode_action::op::pop
             && mode_is_empty(mode_id_.at(candidate.action->target))) {
           throw argument_error("a transition targets the empty mode '"
-                               + candidate.action->target + "' (no rule is active in it)");
+                               + detail::escape_nul(candidate.action->target) + "' (no rule is active in it)");
         }
       }
     }
@@ -1427,7 +1452,7 @@ namespace scilex {
       for (const std::string& name : insignificant_modes) {
         const auto found {mode_id_.find(name)};
         if (found == mode_id_.end()) {
-          throw argument_error("insignificant_modes names an unknown mode: " + name);
+          throw argument_error("insignificant_modes names an unknown mode: " + detail::escape_nul(name));
         }
         mode_significant_[found->second] = false;
       }
@@ -1860,7 +1885,7 @@ namespace scilex {
       for (const std::string& name : dfa_modes) {
         const auto found {mode_id_.find(name)};
         if (found == mode_id_.end()) {
-          throw argument_error("dfa_modes names an unknown mode: " + name);
+          throw argument_error("dfa_modes names an unknown mode: " + detail::escape_nul(name));
         }
         tried.push_back(found->second);
       }

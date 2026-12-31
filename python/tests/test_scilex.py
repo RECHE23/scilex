@@ -750,6 +750,22 @@ class LayoutAwarenessTests(unittest.TestCase):
         laid = lexer.layout(tokens)
         self.assertNotIn(scilex.INDENT, [t.kind for t in laid])
 
+    def test_a_nul_in_a_mode_name_is_escaped_in_error_messages(self):
+        rules = [
+            (0, "a", False, [], ("push", "m\x00a")),
+            (1, "b", False, ["m\x00a"], ("pop",)),
+        ]
+        lexer = scilex.Lexer(rules)
+        with self.assertRaises(scilex.LexError) as caught:
+            lexer.tokenize("a")
+        self.assertIn(r"unterminated mode 'm\x00a' (entered at 1:1)", str(caught.exception))
+        with self.assertRaises(scilex.LexError) as caught:
+            lexer.tokenize("ax")
+        self.assertIn(r"no rule matches in mode 'm\x00a' (entered at 1:1)", str(caught.exception))
+        with self.assertRaises(ValueError) as caught:
+            scilex.Lexer([(0, "a", False, [], ("push", "m\x00a"))])
+        self.assertIn(r"empty mode 'm\x00a' (no rule is active in it)", str(caught.exception))
+
     def test_a_bare_str_of_modes_is_refused(self):  # S-09: it would read as its letters
         rules = [(0, "a"), (1, "b", False, ["flow"])]
         refused = {

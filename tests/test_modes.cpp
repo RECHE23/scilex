@@ -443,3 +443,84 @@ TEST(the_mode_stack_is_bounded_by_max_mode_depth)
     EXPECT_EQ(where, depth); // the opener that would have gone one frame too deep
   }
 }
+
+TEST(a_nul_in_a_mode_name_is_escaped_in_error_messages)
+{
+  const std::string         mode {"m\0a", 3};
+  std::vector<scilex::rule> rules;
+  rules.push_back(with_action(mode_rule(1, "a", {}), {.operation = scilex::mode_action::op::push, .target = mode}));
+  rules.push_back(with_action(mode_rule(2, "b", {mode}), pop_mode()));
+  rules.push_back(mode_rule(3, "c*", {mode})); // nullable rule to trigger zero-length match
+  const scilex::lexer lex {std::move(rules)};
+
+  std::string message;
+  try {
+    static_cast<void>(lex.tokenize("a"));
+  }
+  catch (const scilex::lex_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(unterminated mode 'm\x00a' (entered at 1:1))") != std::string::npos);
+
+  message.clear();
+  try {
+    static_cast<void>(lex.tokenize("ax"));
+  }
+  catch (const scilex::lex_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(zero-length match in mode 'm\x00a')") != std::string::npos);
+
+  // Without the nullable rule, an unmatched byte in the mode raises "no rule matches".
+  std::vector<scilex::rule> strict;
+  strict.push_back(with_action(mode_rule(1, "a", {}), {.operation = scilex::mode_action::op::push, .target = mode}));
+  strict.push_back(with_action(mode_rule(2, "b", {mode}), pop_mode()));
+  const scilex::lexer strict_lex {std::move(strict)};
+  message.clear();
+  try {
+    static_cast<void>(strict_lex.tokenize("ax"));
+  }
+  catch (const scilex::lex_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(no rule matches in mode 'm\x00a' (entered at 1:1))") != std::string::npos);
+
+  // Construction and query errors keep the full mode name past the NUL too.
+  message.clear();
+  try {
+    std::vector<scilex::rule> empty_target;
+    empty_target.push_back(with_action(mode_rule(1, "a", {}), {.operation = scilex::mode_action::op::push, .target = mode}));
+    static_cast<void>(scilex::lexer {std::move(empty_target)});
+  }
+  catch (const scilex::argument_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(empty mode 'm\x00a' (no rule is active in it))") != std::string::npos);
+
+  message.clear();
+  try {
+    static_cast<void>(scilex::lexer {string_modes(), {mode}});
+  }
+  catch (const scilex::argument_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(insignificant_modes names an unknown mode: m\x00a)") != std::string::npos);
+
+  message.clear();
+  try {
+    static_cast<void>(scilex::lexer {string_modes(), {}, {mode}});
+  }
+  catch (const scilex::argument_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(dfa_modes names an unknown mode: m\x00a)") != std::string::npos);
+
+  message.clear();
+  try {
+    static_cast<void>(strict_lex.pike_rules(mode + "x"));
+  }
+  catch (const scilex::argument_error& error) {
+    message = error.what();
+  }
+  EXPECT(message.find(R"(pike_rules names an unknown mode: m\x00ax)") != std::string::npos);
+}
