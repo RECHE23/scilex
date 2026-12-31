@@ -72,7 +72,8 @@ by `scilex::error` and `scilex.error`.
   the version it was compiled from.
 - **The YAML grammar reads runs of dashes as PyYAML does, apart from `-: y` and `---: y`**: `----`, `-----`, `--` and
   `-- x` at the start of a line are plain scalars, where `----` was the marker `---` and an entry, and `--: y` is the
-  key `--` (`-: y` and `---: y` stay an entry and a document marker, keeping every rule on the DFA). The Fortran grammar
+  key `--` (at the start of a line, `-: y` stays an entry and `---: y` a document marker; indented or after `- `,
+  `-: y` is one scalar instead of the key `-`, keeping every rule on the DFA). The Fortran grammar
   documents that `operator(/)`, `operator(//)` and `operator(/=)` lex with an array constructor's `(/`.
 - **A `.lex` skip rule with `indent=` or `extend=` is refused at its line and column**, where the lexer refused it as
   "rule N" with no place in the file.

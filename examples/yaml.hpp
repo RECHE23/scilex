@@ -161,7 +161,8 @@ namespace scilex::examples::yaml {
     // a blank is a document marker and not the start of a longer scalar (`--- |` is a marker, then a block scalar);
     // `--x` and `----` stay scalars, as `--` followed by a blank does (`dashes`), as in PyYAML. At the start of a line,
     // `-: y` stays an entry (PyYAML: the key `-`) and `---: y` a document marker (PyYAML: the key `---`, since no blank
-    // follows `---`); telling either apart takes a lookahead assertion, off the DFA. Spelled out branch by
+    // follows `---`); indented or after `- `, `-: y` is one scalar (PyYAML: the key `-`). Telling any of these apart
+    // takes a lookahead assertion, off the DFA. Spelled out branch by
     // branch (`-[^\s-]|--[^\s-]|---[^\s]`), the same set took the general engine 16 times as long.
     const std::string block_more   {R"re(([^\s:]|:[^\s]|[ \t]+([^\s:#]|:[^\s]))*)re"};
     const std::string block_first  {R"re([^\s\-?:,\[\]{}#&*!|>'"%]|[?:][^\s]|-+([^\s:-]|:[^\s])|----)re"};
