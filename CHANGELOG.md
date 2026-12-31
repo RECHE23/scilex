@@ -10,8 +10,9 @@ fuzz oracle.
 A month's first release. Of the four changes under **Breaking**, three ask for an edit only where C++ code names the
 error token kind, a CMake project asks `find_package` for an older month, or Python code passes token-like objects of
 its own to `Layout.apply` or `Lexer.end_of`; the fourth changes what error recovery does with a closing token that has
-nothing to close. Everything else that compiled, ran and caught before still does, with more caught by `scilex::error`
-and `scilex.error`.
+nothing to close. With REAL in the range under **Changed** (2026.12.0 to the end of 2026 for the installed CMake
+package, `>= 2026.12.0` for Python), everything else that compiled, ran and caught before still does, with more caught
+by `scilex::error` and `scilex.error`.
 
 ### Breaking
 
@@ -59,8 +60,10 @@ and `scilex.error`.
   past its captures. Since 2026.10.19 an anchored match of a pattern with a lookaround no longer leases the search
   DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
   13.41 → 14.07 and 22.93 → 25.49, every other grammar within 2 %, the tokens the same (one build against the two
-  headers, alternated three times on an M1 Pro). The FetchContent tag, the installed CMake package's
-  `find_dependency(real)`, CI's checkouts and the build requirement move with it.
+  headers, alternated three times on an M1 Pro). The FetchContent tag, CI's checkouts and Python's build floor
+  (`real-regex>=2026.12.0`) move with it; the installed CMake package (`find_dependency(real 2026.12.0)`, checked by
+  REAL's `SameMajorVersion` version file) accepts REAL 2026.12.0 to the end of 2026 and refuses any other version
+  (older, or from another year) at configure time.
 
 ### Fixed
 
