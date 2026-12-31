@@ -360,7 +360,7 @@ nested:
       const std::vector<scilex::token> flowing {lex.tokenize("[p\n  q]\n")};
       const std::vector<scilex::token> crlf    {lex.tokenize("%YAML 1.2\r\n---\r\n")};
       const std::vector<scilex::token> named   {lex.tokenize("&a: x\n*b: y\n")};
-      // A run of `-` other than the marker `---` is a scalar at the start of a line, as in PyYAML (S-14).
+      // A run of `-` other than the marker `---` is a scalar at the start of a line, as in PyYAML.
       const std::vector<scilex::token> four    {lex.tokenize("----\n")};
       const std::vector<scilex::token> two     {lex.tokenize("-- x\n")};
       const std::vector<scilex::token> keyed   {lex.tokenize("--: y\n")};

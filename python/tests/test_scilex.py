@@ -731,7 +731,7 @@ class LayoutAwarenessTests(unittest.TestCase):
             scilex.Lexer([(0, r"a", False)], insignificant_modes=["nope"])
 
 
-    def test_a_nul_in_a_pattern_is_a_byte_of_it(self):  # S-11: as in C++, where the binding refused it
+    def test_a_nul_in_a_pattern_is_a_byte_of_it(self):  # as in C++, where the binding refused it
         lexer = scilex.Lexer([(0, "a\x00b"), (1, "\x00")])
         self.assertEqual([(t.kind, t.lexeme) for t in lexer.tokenize("a\x00b\x00")], [(0, "a\x00b"), (1, "\x00")])
         self.assertEqual(lexer.rules[0][1], "a\x00b")
@@ -766,7 +766,7 @@ class LayoutAwarenessTests(unittest.TestCase):
             scilex.Lexer([(0, "a", False, [], ("push", "m\x00a"))])
         self.assertIn(r"empty mode 'm\x00a' (no rule is active in it)", str(caught.exception))
 
-    def test_a_bare_str_of_modes_is_refused(self):  # S-09: it would read as its letters
+    def test_a_bare_str_of_modes_is_refused(self):  # a bare str would read as its letters
         rules = [(0, "a"), (1, "b", False, ["flow"])]
         refused = {
             "Lexer insignificant_modes": lambda: scilex.Lexer(rules, insignificant_modes="flow"),

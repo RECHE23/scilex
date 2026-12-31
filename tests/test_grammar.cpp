@@ -146,7 +146,7 @@ namespace {
     EXPECT(parsed.rules[5].continuation && parsed.rules[5].continuation->match("ab", 0).end() == 2);
     EXPECT_EQ(refusal("A\ta\tindent=side\n").cause(), "unknown role 'indent=side' (expected entry, key, value or reset)");
     EXPECT_EQ(refusal("A\ta\textend=far\n").cause(), "unknown extension 'extend=far' (expected block or lines)");
-    // A skip rule with a part in the indentation, at that option (S-13: it came from the lexer, with no line).
+    // A skip rule with a part in the indentation is refused at that option, not later by the lexer with no line.
     const scilex::grammar_error skipped_role {refusal("A\ta\nB\tb\tskip indent=entry\n")};
     EXPECT_EQ(skipped_role.line(), 2U);
     EXPECT_EQ(skipped_role.column(), 10U);

@@ -125,7 +125,7 @@ by `scilex::error` and `scilex.error`.
 - The tests and every C++ program the Makefile builds compile with the family's warnings, `-Wshadow -Wconversion
   -Wsign-conversion` included, as errors (norm Q16); the code needed no change.
 - Every workflow is read-only by default; `docs.yml`'s Pages and OIDC rights move to the job that deploys (norm Q15).
-- The documentation says what the code does (S-17): a stream's `feed` and `finish` release the GIL past 4 KB
+- The documentation says what the code does: a stream's `feed` and `finish` release the GIL past 4 KB
   (the README said they held it); `make install-cli` installs the CLI (`make install` is `pip install .`); the CLI's
   output opens with `# columns: <unit>`; a DFA past REAL's state cap leaves its mode on Pike, nothing raised
   (SECURITY.md said `dfa_error` was raised); `MISRA.md` names the suppressions the headers hold; the speed-ups,
@@ -134,7 +134,7 @@ by `scilex::error` and `scilex.error`.
   that class-led rules join the first-byte buckets, and the YAML grammar notes that REAL supports lookahead on the
   general engine.
 - The docs and release workflows check REAL out at its tag, v2026.12.0, where they took its default branch, and
-  `tools/check_real_pins.py` (in `make check-pins` and CI) holds every checkout of REAL to CMake's `SCILEX_REAL_TAG` (S-15).
+  `tools/check_real_pins.py` (in `make check-pins` and CI) holds every checkout of REAL to CMake's `SCILEX_REAL_TAG`.
 - The benchmarks re-stamped on 2026-10-25 against real-regex 2026.10.19 (`BENCHMARKS.md`): with the lexer and
   grammars unchanged, the engine's rows moved −1.1 to +125 % on Pike (`sql` 10.62 → 23.20 MB/s, `python` 9.78 →
   18.58, `json` and `css` level), an anchored match 512 bytes or more ahead running on REAL's lazy DFA since

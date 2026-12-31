@@ -243,7 +243,7 @@ TEST(error_unterminated_mode_points_at_the_opening)
 
 TEST(error_unterminated_mode_after_a_set_points_at_the_set)
 {
-  // "a" pushes s, "b" sets t in its place: t was entered at "b", and the reports say so (S-12).
+  // "a" pushes s, "b" sets t in its place: t was entered at "b", and the reports say so.
   std::vector<scilex::rule> rules;
   rules.push_back(with_action(mode_rule(1, "a", {}), push_to("s")));
   rules.push_back(with_action(mode_rule(2, "b", {"s"}), set_to("t")));
@@ -281,7 +281,7 @@ TEST(apply_transition_is_a_pure_stack_operation)
   scilex::apply_transition(with_action(mode_rule(0, "x", {}), to_id(set_to("b"), 2)), pos(7, 1, 8), stack);
   EXPECT_EQ(stack.size(), 2U);                  // set keeps the depth
   EXPECT_EQ(stack.back().mode_id, 2U);
-  EXPECT_EQ(stack.back().entry_pos.offset, 7U); // and the new mode is entered where the set was (S-12)
+  EXPECT_EQ(stack.back().entry_pos.offset, 7U); // and the new mode is entered where the set was
 
   scilex::apply_transition(with_action(mode_rule(0, "x", {}), pop_mode()), pos(9, 1, 10), stack);
   EXPECT_EQ(stack.size(), 1U);
