@@ -13,6 +13,7 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REAL_REPO = "RECHE23/real-regex"
@@ -30,10 +31,26 @@ def is_real_repo(value: object) -> bool:
     return isinstance(value, str) and value.lower() == REAL_REPO.lower()
 
 
+def can_open_quote(line: str, index: int, flow_depth: int) -> bool:
+    """Return whether a YAML quoted scalar or key may start at `line[index]`."""
+    prefix = line[:index].rstrip(" \t")
+    if not prefix:
+        return True
+    has_space = index > 0 and line[index - 1] in " \t"
+    if prefix.endswith(":") and (has_space or flow_depth > 0):
+        return True
+    if has_space and re.fullmatch(r"(?:-\s+)*-", prefix):
+        return True
+    if flow_depth > 0 and prefix.endswith(("[", "{", ",")):
+        return True
+    return False
+
+
 def strip_yaml_comment(line: str) -> str:
     """Drop an unquoted YAML `#` comment (at column 0 or preceded by whitespace)."""
     in_single = False
     in_double = False
+    flow_depth = 0
     i = 0
     while i < len(line):
         ch = line[i]
@@ -50,9 +67,13 @@ def strip_yaml_comment(line: str) -> str:
             if ch == '"':
                 in_double = False
         else:
-            if ch == "'":
+            if ch in "[{":
+                flow_depth += 1
+            elif ch in "]}":
+                flow_depth = max(0, flow_depth - 1)
+            elif ch == "'" and can_open_quote(line, i, flow_depth):
                 in_single = True
-            elif ch == '"':
+            elif ch == '"' and can_open_quote(line, i, flow_depth):
                 in_double = True
             elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
                 return line[:i]
@@ -315,6 +336,18 @@ def self_test() -> int:
             1,
             True,
         ),
+        (
+            "apostrophe in plain text does not swallow a trailing comment",
+            "      - name: Don't float the pin  # RECHE23/real-regex\n",
+            0,
+            False,
+        ),
+        (
+            "lone double quote in plain text does not swallow a trailing comment",
+            '      - name: Say "hi  # RECHE23/real-regex\n',
+            0,
+            False,
+        ),
     )
     failures = 0
     for label, workflow, expected_sites, should_fail in cases:
@@ -322,10 +355,32 @@ def self_test() -> int:
         if sites != expected_sites or bool(bad) != should_fail:
             print(f"check_real_pins --self-test: FAILED — {label} (sites={sites}, bad={bad})")
             failures += 1
+    with tempfile.TemporaryDirectory() as tmp:
+        wf_dir = pathlib.Path(tmp)
+        (wf_dir / "x.yaml").write_text(
+            "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n"
+            "        with:\n          repository: RECHE23/real-regex\n"
+        )
+        sites, bad = check_workflows_dir(wf_dir, tag)
+        if sites != 1 or not bad:
+            print(f"check_real_pins --self-test: FAILED — .yaml workflow is read (sites={sites}, bad={bad})")
+            failures += 1
     if failures:
         return 1
-    print(f"check_real_pins --self-test: OK — {len(cases)} cases")
+    print(f"check_real_pins --self-test: OK — {len(cases) + 1} cases")
     return 0
+
+
+def check_workflows_dir(workflows_dir: pathlib.Path, tag: str) -> tuple[int, list[str]]:
+    """Scan every .yml and .yaml workflow in `workflows_dir` for REAL pins."""
+    bad: list[str] = []
+    sites = 0
+    paths = sorted(p for p in workflows_dir.iterdir() if p.is_file() and p.suffix in (".yml", ".yaml"))
+    for path in paths:
+        file_sites, file_bad = check_workflow(path.name, path.read_text(), tag)
+        sites += file_sites
+        bad.extend(file_bad)
+    return sites, bad
 
 
 def main() -> int:
@@ -336,12 +391,7 @@ def main() -> int:
         print("check_real_pins: no SCILEX_REAL_TAG in CMakeLists.txt")
         return 1
     tag = found.group(1)
-    bad: list[str] = []
-    sites = 0
-    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
-        file_sites, file_bad = check_workflow(path.name, path.read_text(), tag)
-        sites += file_sites
-        bad.extend(file_bad)
+    sites, bad = check_workflows_dir(ROOT / ".github" / "workflows", tag)
     if sites == 0:
         print("check_real_pins: no REAL checkout found in .github/workflows")
         return 1
