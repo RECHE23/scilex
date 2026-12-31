@@ -24,6 +24,10 @@ UNREAD_REAL_RE = re.compile(
     r"|(?:repository|'repository'|\"repository\"|'repo'|\"repo\")\s*:.*\breal-regex\b",
     re.I,
 )
+BLOCK_SCALAR_RE = re.compile(
+    r"^(\s*)(?:(?:-\s+)*(?:[^:#\n]+?)\s*:\s*|-\s+)"
+    r"(?:(?:![^\s]*|&[^\s]+)\s+)*[|>](?:[1-9][+-]?|[+-][1-9]?)?\s*$"
+)
 
 
 def is_real_repo(value: object) -> bool:
@@ -34,9 +38,15 @@ def is_real_repo(value: object) -> bool:
 def can_open_quote(line: str, index: int, flow_depth: int) -> bool:
     """Return whether a YAML quoted scalar or key may start at `line[index]`."""
     prefix = line[:index].rstrip(" \t")
+    has_space = index > 0 and line[index - 1] in " \t"
+    while has_space:
+        prop = re.search(r"(?:^|(?<=[\s\[{,:]))(?:![^\s,\[\]{}]*|&[^\s,\[\]{}]+)$", prefix)
+        if not prop:
+            break
+        prefix = prefix[: prop.start()].rstrip(" \t")
+        has_space = prop.start() > 0 and line[prop.start() - 1] in " \t"
     if not prefix:
         return True
-    has_space = index > 0 and line[index - 1] in " \t"
     if prefix.endswith(":") and (has_space or flow_depth > 0):
         return True
     if has_space and re.fullmatch(r"(?:-\s+)*-", prefix):
@@ -131,14 +141,31 @@ def check_workflow(name: str, content: str, tag: str) -> tuple[int, list[str]]:
     bad: list[str] = []
     sites = 0
     lines = content.splitlines()
+    block_indent: int | None = None
     for idx, line in enumerate(lines):
         number = idx + 1
+        if block_indent is not None:
+            if not line.strip():
+                continue
+            line_indent = len(line) - len(line.lstrip(" "))
+            if line_indent > block_indent:
+                if line.lstrip().startswith("#"):
+                    continue
+                if UNREAD_REAL_RE.search(line):
+                    sites += 1
+                    bad.append(f"{name}:{number}: unsupported REAL checkout form")
+                continue
+            block_indent = None
         code = strip_yaml_comment(line)
         if not code.strip():
             continue
+        block_match = BLOCK_SCALAR_RE.match(code)
+        if block_match:
+            block_indent = len(block_match.group(1))
+            continue
         handled_real = False
         deps_match = re.match(r"^\s*(?:deps|'deps'|\"deps\")\s*:\s*(.+?)\s*$", code)
-        if deps_match and not re.match(r"^[|>][-+]?[0-9]*$", deps_match.group(1).strip()):
+        if deps_match and not re.match(r"^[|>](?:[1-9][+-]?|[+-][1-9]?)?$", deps_match.group(1).strip()):
             try:
                 entries = parse_deps(deps_match.group(1))
             except (ValueError, json.JSONDecodeError):
@@ -347,6 +374,33 @@ def self_test() -> int:
             '      - name: Say "hi  # RECHE23/real-regex\n',
             0,
             False,
+        ),
+        (
+            "git clone after quoted # inside a run: | block is refused while # comment line is dropped",
+            "      - run: |\n"
+            "          # comment naming RECHE23/real-regex\n"
+            '          echo "a # b" && git clone https://github.com/RECHE23/real-regex\n',
+            1,
+            True,
+        ),
+        (
+            "git clone after quoted # inside a run: >-2 block is refused",
+            "      - run: >-2\n"
+            '          echo "a # b" && git clone https://github.com/RECHE23/real-regex\n',
+            1,
+            True,
+        ),
+        (
+            "quoted value after a YAML tag keeps # inside quotes",
+            '    with:\n      x: !t "a # RECHE23/real-regex"\n',
+            1,
+            True,
+        ),
+        (
+            "quoted value after a YAML anchor keeps # inside quotes",
+            "    with:\n      x: &a 'a # RECHE23/real-regex'\n",
+            1,
+            True,
         ),
     )
     failures = 0
