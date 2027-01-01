@@ -5,10 +5,12 @@ include(CMakeFindDependencyMacro)
 # package on the prefix path (or via FetchContent OVERRIDE_FIND_PACKAGE), from
 # @SCILEX_REAL_VERSION@ up (any later year included; passing a version to
 # find_dependency would lock to one year through REAL's SameMajorVersion file).
-# Refuse only when REAL's version is known and below the floor, since a
-# FetchContent OVERRIDE_FIND_PACKAGE provider leaves real_VERSION unset.
+# Refuse only when find_dependency(real) itself reported a version below the
+# floor: a FetchContent OVERRIDE_FIND_PACKAGE provider leaves the plain
+# real_VERSION unset, so a cached -Dreal_VERSION=... would otherwise show through.
 find_dependency(real)
-if(real_VERSION AND real_VERSION VERSION_LESS "@SCILEX_REAL_VERSION@")
+if(DEFINED real_VERSION AND NOT "${real_VERSION}" STREQUAL "$CACHE{real_VERSION}"
+   AND real_VERSION VERSION_LESS "@SCILEX_REAL_VERSION@")
     set(scilex_FOUND FALSE)
     set(scilex_NOT_FOUND_MESSAGE
         "scilex requires real >= @SCILEX_REAL_VERSION@, found ${real_VERSION}")

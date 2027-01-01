@@ -61,9 +61,9 @@ by `scilex::error` and `scilex.error`.
   DFAs only to give the match back to the VM: `julia` 8.30 → 9.10 MB/s per rule and 11.50 → 12.46 on its DFA, `matlab`
   13.41 → 14.07 and 22.93 → 25.49, every other grammar within 2 %, the tokens the same (one build against the two
   headers, alternated three times on an M1 Pro). The FetchContent tag, CI's checkouts and Python's build floor
-  (`real-regex>=2026.12.0`) move with it; the installed CMake package calls `find_dependency(real)` and checks
-  `real_VERSION`, accepting REAL `2026.12.0` or later (later years included, as Python does) and refusing an older REAL
-  at configure time.
+  (`real-regex>=2026.12.0`) move with it; the installed CMake package calls `find_dependency(real)` and checks the
+  version it reports (ignoring an unrelated cached `real_VERSION` when REAL comes from `FetchContent`), accepting REAL
+  `2026.12.0` or later (later years included, as Python does) and refusing an older REAL at configure time.
 
 ### Fixed
 

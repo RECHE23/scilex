@@ -589,6 +589,12 @@ install-smoke:
 	   printf '%s\n' "$$out" | grep -qF '2026.10.18' && printf '%s\n' "$$out" | grep -qF "$$floor" \
 	     || { printf '%s\n' "$$out"; echo "install-smoke: FAIL — refusal did not name both 2026.10.18 and $$floor"; exit 1; }; \
 	 fi; \
+	 if out=$$($(CMAKE) -S cmake/smoke -B "$$work/old-real-cached" -Dreal_VERSION="$$next_year" -DCMAKE_PREFIX_PATH="$$pfx" 2>&1); then \
+	   echo "install-smoke: FAIL — find_package(scilex) accepted an older REAL (2026.10.18) with -Dreal_VERSION=$$next_year"; exit 1; \
+	 else \
+	   printf '%s\n' "$$out" | grep -qF '2026.10.18' && printf '%s\n' "$$out" | grep -qF "$$floor" \
+	     || { printf '%s\n' "$$out"; echo "install-smoke: FAIL — cached-var refusal did not name both 2026.10.18 and $$floor"; exit 1; }; \
+	 fi; \
 	 sed "s/\"$$real_ver\"/\"$$next_year\"/g" "$$verfile.orig" > "$$verfile"; \
 	 if ! $(CMAKE) -S cmake/smoke -B "$$work/next-year-real" -DCMAKE_PREFIX_PATH="$$pfx" >/dev/null 2>&1; then \
 	   echo "install-smoke: FAIL — find_package(scilex) refused a next-year REAL ($$next_year) at configure time"; exit 1; \
@@ -615,7 +621,13 @@ install-smoke:
 	 fi; \
 	 $(CMAKE) --build "$$work/fc-build" >/dev/null; \
 	 (cd "$$work/fc-build" && $(CTEST) --output-on-failure); \
-	 echo "install-smoke: OK (find_package(scilex) + transitive real::real; 2026.10.18 refused, $$real_ver, $$next_year and FetchContent REAL accepted)"
+	 if ! out=$$($(CMAKE) -S "$$work/fc-src" -B "$$work/fc-cached-build" -DREAL_SRC="$$real_src" -Dreal_VERSION="v$$next_year" -DCMAKE_PREFIX_PATH="$$pfx" 2>&1); then \
+	   printf '%s\n' "$$out"; \
+	   echo "install-smoke: FAIL — find_package(scilex) refused FetchContent REAL with cached -Dreal_VERSION=v$$next_year"; exit 1; \
+	 fi; \
+	 $(CMAKE) --build "$$work/fc-cached-build" >/dev/null; \
+	 (cd "$$work/fc-cached-build" && $(CTEST) --output-on-failure); \
+	 echo "install-smoke: OK (find_package(scilex) + transitive real::real; 2026.10.18 refused with/without cached real_VERSION, $$real_ver, $$next_year and FetchContent REAL accepted)"
 
 uninstall:
 	$(PYTHON) -m pip uninstall -y scilex
